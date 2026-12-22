@@ -61,19 +61,14 @@ def triggers(data):
 
 build = load(".github/workflows/build.yml")
 assert set(triggers(build)) == {"workflow_dispatch"}, triggers(build)
-inputs = triggers(build)["workflow_dispatch"]["inputs"]
-assert set(inputs) == {
-    "source_ref",
-    "testing_kernel",
-    "all_kmods",
-    "all_nonshared",
-    "publish_release",
-}
-assert inputs["source_ref"]["default"] == "kernel-7.4"
-assert inputs["testing_kernel"]["default"] is True
-assert inputs["all_kmods"]["default"] is False
-assert inputs["all_nonshared"]["default"] is False
-assert inputs["publish_release"]["default"] is True
+assert triggers(build)["workflow_dispatch"] is None
+assert build["env"]["SOURCE_REF"] == "kernel-7.4"
+steps = build["jobs"]["build"]["steps"]
+publish = [step for step in steps if step.get("uses", "").startswith("softprops/")]
+assert len(publish) == 1
+assert publish[0]["with"]["tag_name"] == "x86_64"
+assert publish[0]["with"]["name"] == "x86_64"
+assert "if" not in publish[0]
 assert build["jobs"]["build"]["runs-on"] == "ubuntu-26.04"
 
 cleanup = load(".github/workflows/cleanup.yml")
@@ -112,7 +107,7 @@ for path in (".vscode/extensions.json", ".vscode/settings.json"):
 PY
 }
 
-check "workflow triggers and input defaults" workflow_shape
+check "workflow triggers, fixed ref, and fixed release" workflow_shape
 check "build workflow has no push trigger" not_contains .github/workflows/build.yml "push:"
 check "build workflow has no pull request trigger" not_contains .github/workflows/build.yml "pull_request"
 check "build workflow has no schedule trigger" not_contains .github/workflows/build.yml "schedule"
@@ -136,9 +131,16 @@ check "config selects x86_64 target" contains config/x86_64.config "CONFIG_TARGE
 check "config selects generic device" contains config/x86_64.config "CONFIG_TARGET_x86_64_DEVICE_generic=y"
 check "config includes LuCI" contains config/x86_64.config "CONFIG_PACKAGE_luci=y"
 check "config includes Simplified Chinese LuCI" contains config/x86_64.config "CONFIG_PACKAGE_luci-i18n-base-zh-cn=y"
-check "config does not hardcode testing kernel" not_contains config/x86_64.config "CONFIG_TESTING_KERNEL=y"
-check "config does not hardcode all kmods" not_contains config/x86_64.config "CONFIG_ALL_KMODS=y"
-check "config does not hardcode all nonshared" not_contains config/x86_64.config "CONFIG_ALL_NONSHARED=y"
+check "config enables testing kernel" contains config/x86_64.config "CONFIG_TESTING_KERNEL=y"
+check "config enables all kmods" contains config/x86_64.config "CONFIG_ALL_KMODS=y"
+check "config enables all nonshared" contains config/x86_64.config "CONFIG_ALL_NONSHARED=y"
+check "config target section is one line" contains config/x86_64.config "### Target ###"
+check "config kernel section is one line" contains config/x86_64.config "### Kernel ###"
+check "config packages section is one line" contains config/x86_64.config "### Packages ###"
+check "build workflow has no inputs" not_contains .github/workflows/build.yml "inputs."
+check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "softprops/action-gh-release@v3"
+check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
+check "cleanup never prunes the x86_64 release" contains scripts/cleanup.sh 'r["tagName"] != "x86_64"'
 
 readmes=(README.md README_zh.md README_zh_TW.md README_ja.md README_ko.md)
 languages=("简体中文" "繁體中文" "English" "日本語" "한국어")
@@ -169,45 +171,36 @@ make_fake_source() {
     printf 'defconfig:\n\t@if grep -qx "CONFIG_TESTING_KERNEL=y" .config; then echo "CONFIG_LINUX_7_4=y" >> .config; fi\n' >"$dir/Makefile"
 }
 
-prepare_testing_on() {
-    local src="$tmp_dir/src-on"
+prepare_config_ok() {
+    local src="$tmp_dir/src-ok"
     make_fake_source "$src"
-    TESTING_KERNEL=true ALL_KMODS=true ALL_NONSHARED=false \
-        bash scripts/prepare-config.sh "$src" >/dev/null &&
+    bash scripts/prepare-config.sh "$src" >/dev/null &&
         grep -qx "CONFIG_TESTING_KERNEL=y" "$src/.config" &&
         grep -qx "CONFIG_ALL_KMODS=y" "$src/.config" &&
-        grep -qx "# CONFIG_ALL_NONSHARED is not set" "$src/.config" &&
+        grep -qx "CONFIG_ALL_NONSHARED=y" "$src/.config" &&
         grep -qx "CONFIG_LINUX_7_4=y" "$src/.config" &&
         grep -qx "CONFIG_BPF_TOOLCHAIN_HOST=y" "$src/.config"
 }
-check "prepare-config injects enabled switches" prepare_testing_on
+check "prepare-config applies the fixed config" prepare_config_ok
 
-prepare_testing_off() {
-    local src="$tmp_dir/src-off"
+prepare_missing_kernel_fails() {
+    local src="$tmp_dir/src-nokernel"
+    local bad_config="$tmp_dir/nokernel.config"
     make_fake_source "$src"
-    TESTING_KERNEL=false ALL_KMODS=false ALL_NONSHARED=false \
-        bash scripts/prepare-config.sh "$src" >/dev/null &&
-        grep -qx "# CONFIG_TESTING_KERNEL is not set" "$src/.config" &&
-        ! grep -qx "CONFIG_LINUX_7_4=y" "$src/.config"
+    printf 'CONFIG_TARGET_x86_64=y
+' >"$bad_config"
+    ! CONFIG_FILE="$bad_config" bash scripts/prepare-config.sh "$src" >/dev/null 2>&1
 }
-check "prepare-config writes disabled switches explicitly" prepare_testing_off
+check "prepare-config fails without the 7.4 kernel" prepare_missing_kernel_fails
 
 prepare_missing_target_fails() {
     local src="$tmp_dir/src-bad"
     local bad_config="$tmp_dir/bad.config"
     make_fake_source "$src"
     printf 'CONFIG_PACKAGE_luci=y\n' >"$bad_config"
-    ! CONFIG_FILE="$bad_config" TESTING_KERNEL=false \
-        bash scripts/prepare-config.sh "$src" >/dev/null 2>&1
+    ! CONFIG_FILE="$bad_config" bash scripts/prepare-config.sh "$src" >/dev/null 2>&1
 }
 check "prepare-config fails without the x86_64 target" prepare_missing_target_fails
-
-prepare_invalid_switch_fails() {
-    local src="$tmp_dir/src-invalid"
-    make_fake_source "$src"
-    ! TESTING_KERNEL=maybe bash scripts/prepare-config.sh "$src" >/dev/null 2>&1
-}
-check "prepare-config rejects invalid switch values" prepare_invalid_switch_fails
 
 organize_fixture() {
     local src="$tmp_dir/fw-src"
@@ -245,13 +238,13 @@ check "organize-firmware fails without images" organize_missing_image_fails
 release_notes_fixture() {
     local out="$tmp_dir/notes.md"
     SOURCE_REF=kernel-7.4 SOURCE_SHA=0123456789abcdef KERNEL_VERSION=7.4 \
-        FIRMWARE_DATE=2026.12.22-1030 TESTING_KERNEL=true ALL_KMODS=false \
-        ALL_NONSHARED=true UPLOAD_DIR="$tmp_dir/upload" \
+        FIRMWARE_DATE=2026.12.22-1030 UPLOAD_DIR="$tmp_dir/upload" \
         bash scripts/release-notes.sh "$out" >/dev/null &&
         grep -Fq "kernel-7.4" "$out" &&
         grep -Fq "0123456789abcdef" "$out" &&
         grep -Fq "7.4" "$out" &&
-        grep -Fq "testing_kernel" "$out" &&
+        grep -Fxq "# x86_64" "$out" &&
+        grep -Fq "CONFIG_ALL_KMODS=y" "$out" &&
         grep -Fq "combined-efi" "$out" &&
         grep -Fq "sha256sum -c" "$out"
 }
@@ -269,6 +262,7 @@ releases = [
     {"tagName": f"rel-{i:02d}", "createdAt": f"2026-01-{i:02d}T00:00:00Z"}
     for i in range(1, 13)
 ]
+releases.append({"tagName": "x86_64", "createdAt": "2025-01-01T00:00:00Z"})
 with open(sys.argv[1], "w", encoding="utf-8") as handle:
     json.dump(releases, handle)
 PY
@@ -313,7 +307,8 @@ cleanup_dry_run() {
     grep -Fq "[dry-run] would delete release rel-01" <<<"$output" || return 1
     grep -Fq "[dry-run] would delete release rel-02" <<<"$output" || return 1
     grep -Fq "[dry-run] would delete workflow run 101" <<<"$output" || return 1
-    ! grep -Fq "would delete release rel-03" <<<"$output"
+    ! grep -Fq "would delete release rel-03" <<<"$output" &&
+        ! grep -Fq "would delete release x86_64" <<<"$output"
 }
 check "cleanup dry-run deletes nothing" cleanup_dry_run
 

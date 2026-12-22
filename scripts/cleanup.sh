@@ -33,7 +33,8 @@ fi
 
 echo "cleanup: keep_releases=$keep_releases keep_run_days=$keep_run_days dry_run=$dry_run"
 
-# Releases beyond the newest N are deleted together with their tags.
+# The fixed x86_64 release is the current firmware and is never pruned;
+# other releases beyond the newest N are deleted together with their tags.
 release_tags="$(
     gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
         --json tagName,createdAt |
@@ -41,7 +42,8 @@ release_tags="$(
 import json, os, sys
 releases = json.load(sys.stdin)
 releases.sort(key=lambda r: r["createdAt"], reverse=True)
-for release in releases[int(os.environ["KEEP_RELEASES"]):]:
+others = [r for r in releases if r["tagName"] != "x86_64"]
+for release in others[int(os.environ["KEEP_RELEASES"]):]:
     print(release["tagName"])
 '
 )"

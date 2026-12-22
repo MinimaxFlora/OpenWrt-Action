@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Release notes record the exact inputs so a firmware stays traceable.
 set -euo pipefail
 
 output_file="${1:-release-notes.md}"
@@ -7,9 +6,6 @@ source_ref="${SOURCE_REF:-kernel-7.4}"
 source_sha="${SOURCE_SHA:-unknown}"
 kernel_version="${KERNEL_VERSION:-unknown}"
 firmware_date="${FIRMWARE_DATE:-unknown}"
-testing_kernel="${TESTING_KERNEL:-true}"
-all_kmods="${ALL_KMODS:-false}"
-all_nonshared="${ALL_NONSHARED:-false}"
 upload_dir="${UPLOAD_DIR:-upload}"
 
 human_size() {
@@ -23,9 +19,9 @@ human_size() {
 }
 
 {
-    echo "# OpenWrt x86_64 ${firmware_date} (kernel ${kernel_version})"
+    echo "# x86_64"
     echo
-    echo "Manual GitHub Actions build of x86_64 firmware."
+    echo "Manual GitHub Actions build of x86_64 firmware (${firmware_date}, kernel ${kernel_version})."
     echo
     echo "## Source"
     echo
@@ -36,11 +32,9 @@ human_size() {
     echo
     echo "## Configuration"
     echo
-    echo "| Switch | Value |"
-    echo "| --- | --- |"
-    echo "| \`testing_kernel\` | \`${testing_kernel}\` |"
-    echo "| \`all_kmods\` | \`${all_kmods}\` |"
-    echo "| \`all_nonshared\` | \`${all_nonshared}\` |"
+    echo "- \`CONFIG_TESTING_KERNEL=y\` (kernel 7.4)"
+    echo "- \`CONFIG_ALL_KMODS=y\`"
+    echo "- \`CONFIG_ALL_NONSHARED=y\`"
     echo
     echo "The base diffconfig is \`config/x86_64.config\` in this repository;"
     echo "the expanded \`.config\` used for this build is attached below."

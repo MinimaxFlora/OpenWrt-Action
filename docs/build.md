@@ -2,22 +2,17 @@
 
 ## Trigger
 
-Builds are manual only. In GitHub, open **Actions → Build OpenWrt x86_64 →
-Run workflow**, adjust the inputs, and start the run. Pushing code never
-compiles firmware; it only runs QC.
+Builds are manual only and take no inputs. In GitHub, open **Actions →
+Build OpenWrt x86_64 → Run workflow** and start the run. Pushing code
+never compiles firmware; it only runs QC.
 
-## Inputs
+Every build clones the `kernel-7.4` branch of `MinimaxFlora/openwrt`
+with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
+and non-shared packages (fixed in `config/x86_64.config`), and publishes
+the `x86_64` release, replacing the previous one.
 
-| Input | Type | Default | Effect |
-| --- | --- | --- | --- |
-| `source_ref` | string | `kernel-7.4` | Branch, tag, or ref of `MinimaxFlora/openwrt` cloned with `--depth 1`. |
-| `testing_kernel` | boolean | `true` | Injects `CONFIG_TESTING_KERNEL=y` for kernel 7.4; off builds the default 6.18 kernel. |
-| `all_kmods` | boolean | `false` | Injects `CONFIG_ALL_KMODS=y`. |
-| `all_nonshared` | boolean | `false` | Injects `CONFIG_ALL_NONSHARED=y`. |
-| `publish_release` | boolean | `true` | Publishes a release after the artifact upload. |
-
-The job runs on `ubuntu-26.04` with a 350-minute timeout. Builds for the
-same `source_ref` queue instead of cancelling each other.
+The job runs on `ubuntu-26.04` with a 350-minute timeout. Builds queue
+instead of cancelling each other.
 
 ## What the run does
 
@@ -33,8 +28,8 @@ same `source_ref` queue instead of cancelling each other.
 8. Downloads package sources and deletes truncated files under `dl/`.
 9. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure
    so the real error is visible in the log.
-10. Organizes firmware into `upload/`, uploads the artifact, and optionally
-    publishes the release.
+10. Organizes firmware into `upload/`, uploads the artifact, deletes the
+    previous `x86_64` release, and publishes the new `x86_64` release.
 
 ## Local verification
 

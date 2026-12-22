@@ -7,8 +7,8 @@ These documents describe the pipeline for maintainers and contributors.
 | --- | --- |
 | [`ai-quickstart.md`](ai-quickstart.md) | Repository map and hard constraints for agents. |
 | [`architecture.md`](architecture.md) | Build chain and design decisions. |
-| [`build.md`](build.md) | Workflow inputs and how to start a build. |
-| [`config.md`](config.md) | Diffconfig rules and build switches. |
+| [`build.md`](build.md) | How to start a build. |
+| [`config.md`](config.md) | Diffconfig rules. |
 | [`release.md`](release.md) | Artifacts, release naming, and cleanup. |
 | [`troubleshooting.md`](troubleshooting.md) | Common failures and fixes. |
 

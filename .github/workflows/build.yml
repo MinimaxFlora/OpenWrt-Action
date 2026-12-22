@@ -3,40 +3,17 @@ name: Build OpenWrt x86_64
 
 on:
   workflow_dispatch:
-    inputs:
-      source_ref:
-        description: Branch, tag, or ref of MinimaxFlora/openwrt to build
-        required: true
-        type: string
-        default: kernel-7.4
-      testing_kernel:
-        description: Build the 7.4 testing kernel instead of the default 6.18
-        required: true
-        type: boolean
-        default: true
-      all_kmods:
-        description: Build all kernel modules (CONFIG_ALL_KMODS)
-        required: true
-        type: boolean
-        default: false
-      all_nonshared:
-        description: Build all non-shared packages (CONFIG_ALL_NONSHARED)
-        required: true
-        type: boolean
-        default: false
-      publish_release:
-        description: Publish a GitHub release after a successful build
-        required: true
-        type: boolean
-        default: true
+
+env:
+  SOURCE_REF: kernel-7.4
 
 # Release publishing is the only write this workflow needs.
 permissions:
   contents: write
 
-# Same-ref builds queue instead of cancelling a nearly finished compile.
+# Builds queue instead of cancelling a nearly finished compile.
 concurrency:
-  group: build-${{ inputs.source_ref }}
+  group: build-x86_64
   cancel-in-progress: false
 
 jobs:
@@ -61,18 +38,14 @@ jobs:
       - name: Install build dependencies
         run: bash scripts/install-dependencies.sh
 
-      # Inputs travel through env so a crafted ref cannot inject shell code.
       - name: Clone OpenWrt source
         id: source
-        env:
-          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           git clone --depth 1 --branch "$SOURCE_REF" \
             https://github.com/MinimaxFlora/openwrt.git openwrt
           source_sha="$(git -C openwrt rev-parse HEAD)"
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
-          echo "SOURCE_REF=$SOURCE_REF" >> "$GITHUB_ENV"
 
       # Exact key per source commit and config, prefix fallback for warmth.
       - name: Restore ccache and download cache
@@ -81,9 +54,9 @@ jobs:
           path: |
             openwrt/.ccache
             openwrt/dl
-          key: x86-64-${{ inputs.source_ref }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
+          key: x86-64-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
           restore-keys: |
-            x86-64-${{ inputs.source_ref }}-
+            x86-64-${{ env.SOURCE_REF }}-
 
       - name: Update and install feeds
         working-directory: openwrt
@@ -92,21 +65,13 @@ jobs:
           ./scripts/feeds install -a
 
       - name: Prepare config
-        env:
-          TESTING_KERNEL: ${{ inputs.testing_kernel }}
-          ALL_KMODS: ${{ inputs.all_kmods }}
-          ALL_NONSHARED: ${{ inputs.all_nonshared }}
         run: bash scripts/prepare-config.sh openwrt
 
       # A second assertion here keeps the gate visible in the run log.
       - name: Verify config
-        env:
-          TESTING_KERNEL: ${{ inputs.testing_kernel }}
         run: |
           grep -qx "CONFIG_TARGET_x86_64=y" openwrt/.config
-          if [ "$TESTING_KERNEL" = "true" ]; then
-            grep -qx "CONFIG_LINUX_7_4=y" openwrt/.config
-          fi
+          grep -qx "CONFIG_LINUX_7_4=y" openwrt/.config
 
       # Tiny files in dl are truncated downloads that would poison the build.
       - name: Download sources
@@ -133,19 +98,20 @@ jobs:
           retention-days: 14
 
       - name: Generate release notes
-        if: ${{ inputs.publish_release }}
         env:
-          TESTING_KERNEL: ${{ inputs.testing_kernel }}
-          ALL_KMODS: ${{ inputs.all_kmods }}
-          ALL_NONSHARED: ${{ inputs.all_nonshared }}
           UPLOAD_DIR: upload
         run: bash scripts/release-notes.sh release-notes.md
 
+      # The fixed x86_64 tag is replaced so old assets never accumulate.
+      - name: Remove previous x86_64 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete x86_64 --yes --cleanup-tag || true
+
       - name: Publish release
-        if: ${{ inputs.publish_release }}
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: x86_64-${{ env.FIRMWARE_DATE }}-kernel-${{ env.KERNEL_VERSION }}
-          name: OpenWrt x86_64 ${{ env.FIRMWARE_DATE }} (kernel ${{ env.KERNEL_VERSION }})
+          tag_name: x86_64
+          name: x86_64
           body_path: release-notes.md
           files: upload/*

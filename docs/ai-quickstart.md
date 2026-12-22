@@ -1,8 +1,8 @@
 # AI quickstart
 
 > Goal: build `MinimaxFlora/openwrt` x86_64 firmware manually on GitHub
-> Actions (`ubuntu-26.04`), defaulting to the `kernel-7.4` branch with the
-> 7.4 testing kernel, and publish traceable releases. Pushing code must
+> Actions (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4
+> testing kernel, and publish the `x86_64` release. Pushing code must
 > never compile firmware.
 
 ## What this is
@@ -19,7 +19,7 @@ The x86 target defaults to kernel 6.18 and offers 7.4 as
 `free-disk` → checkout → `install-llvm` → `install-dependencies.sh` → clone
 source → cache restore → feeds → `prepare-config.sh` → config assertions →
 `make download` → compile → `organize-firmware.sh` → artifact upload →
-optional `release-notes.sh` + release. Details in
+`release-notes.sh` → replace the `x86_64` release. Details in
 [`architecture.md`](architecture.md).
 
 ## Repository map
@@ -31,7 +31,7 @@ optional `release-notes.sh` + release. Details in
 | `.github/workflows/cleanup.yml` | Manual retention cleanup, dry-run by default. |
 | `config/x86_64.config` | Single diffconfig source for the firmware. |
 | `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
-| `scripts/prepare-config.sh` | Inject switches, run `defconfig`, assert target/kernel. |
+| `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
 | `scripts/organize-firmware.sh` | Prefix artifacts, regenerate `sha256sums`. |
 | `scripts/release-notes.sh` | Generate traceable release notes. |
 | `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
@@ -49,11 +49,13 @@ optional `release-notes.sh` + release. Details in
 - Never reference `sbwml/actions@openwrt-build-setup`: it hardcodes noble
   (24.04) apt sources that break the `ubuntu-26.04` runner. Dependencies
   live in `scripts/install-dependencies.sh`.
-- `config/x86_64.config` is the only config source. Switches
-  (`CONFIG_TESTING_KERNEL`, `CONFIG_ALL_KMODS`, `CONFIG_ALL_NONSHARED`) are
-  injected by `prepare-config.sh` from workflow inputs, never hardcoded.
-- Workflow inputs reach shell only through `env:`, never interpolated into
-  `run:` scripts.
+- The build takes no inputs: fixed `kernel-7.4` source branch, fixed
+  `x86_64` release tag and name, previous release replaced each build.
+- `config/x86_64.config` is the only config source, including
+  `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and
+  `CONFIG_ALL_NONSHARED=y`.
+- Cleanup workflow inputs reach shell only through `env:`, never
+  interpolated into `run:` scripts.
 - Comments are English only, one concise why-line. Preserve license headers.
 - All five READMEs change together, same section order, fully translated,
   one shared banner.
@@ -82,7 +84,7 @@ works; only a maintainer-triggered manual build proves that.
   `scripts/install-dependencies.sh`; check package names against the
   `ubuntu-26.04` archive, not noble.
 - Source compile failures belong to `MinimaxFlora/openwrt`; reproduce with
-  the exact `source_ref` and commit recorded in the release notes or run
+  the exact commit recorded in the release notes or run
   log before changing this repository.
 - Release or cleanup failures belong to `scripts/release-notes.sh`,
   `scripts/cleanup.sh`, or workflow permissions; cleanup always starts as

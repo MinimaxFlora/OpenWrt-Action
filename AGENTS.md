@@ -9,9 +9,12 @@ this repository; this file only pins the hard rules.
   `schedule` triggers to `.github/workflows/build.yml`, and never trigger a
   build without the maintainer explicitly asking for one. Pushing code must
   not compile firmware; only the QC workflow runs on push.
-- `config/x86_64.config` is the single source of truth for the firmware
-  diffconfig. Testing-kernel and all-kmods switches are injected by
-  `scripts/prepare-config.sh` from workflow inputs, never hardcoded there.
+- The build takes no inputs: it always clones the `kernel-7.4` branch of
+  MinimaxFlora/openwrt and always publishes the `x86_64` release (tag and
+  name), replacing the previous one. `config/x86_64.config` is the single
+  source of truth for the firmware diffconfig, including
+  `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and
+  `CONFIG_ALL_NONSHARED=y`.
 - `sbwml/actions@free-disk` runs before `actions/checkout` and before
   `sbwml/actions@install-llvm`. Do not reference
   `sbwml/actions@openwrt-build-setup`: it hardcodes noble apt sources that
@@ -25,8 +28,8 @@ this repository; this file only pins the hard rules.
   `assets/banner.jpg` (copied from the maintainer's ZeroWrt assets); do not
   generate per-language banners.
 - Batch changes locally, verify, then push once. No empty commits.
-- Workflow inputs always reach shell through `env:`, never interpolated
-  directly into `run:` scripts.
+- Cleanup workflow inputs always reach shell through `env:`, never
+  interpolated directly into `run:` scripts.
 
 ## Verify
 

@@ -18,7 +18,7 @@ sbwml/actions@install-llvm     clang into /opt/clang
 scripts/install-dependencies.sh  runner-native apt packages
         |
         v
-git clone MinimaxFlora/openwrt   depth 1, $SOURCE_REF, record SOURCE_SHA
+git clone MinimaxFlora/openwrt   depth 1, kernel-7.4, record SOURCE_SHA
         |
         v
 actions/cache@v6               openwrt/.ccache + openwrt/dl
@@ -27,7 +27,7 @@ actions/cache@v6               openwrt/.ccache + openwrt/dl
 feeds update -a && feeds install -a
         |
         v
-scripts/prepare-config.sh      diffconfig + switches + defconfig + asserts
+scripts/prepare-config.sh      diffconfig + defconfig + asserts
         |
         v
 make download                  then delete truncated files in dl/
@@ -42,7 +42,7 @@ scripts/organize-firmware.sh   prefixed files in upload/, fresh sha256sums
 actions/upload-artifact@v7     14-day artifact
         |
         v
-scripts/release-notes.sh + softprops/action-gh-release@v3   (optional)
+release-notes.sh + delete old x86_64 release + publish x86_64 release
 ```
 
 ## Design decisions
@@ -50,8 +50,8 @@ scripts/release-notes.sh + softprops/action-gh-release@v3   (optional)
 ### Manual builds only
 
 A full build takes hours, so `build.yml` accepts only `workflow_dispatch`.
-Pushes run the fast QC workflow. This also keeps release creation a
-deliberate act with chosen inputs.
+Pushes run the fast QC workflow. The build takes no inputs: the source
+branch, kernel, and release are fixed, so starting it is the only choice.
 
 ### Own dependency script
 
@@ -71,27 +71,30 @@ it must run before checkout (which populates the workspace) and before
 ### Cache key
 
 The cache key is
-`x86-64-<source_ref>-<source_sha>-<hash of config/x86_64.config>` with a
-`x86-64-<source_ref>-` restore prefix. Exact hits reuse the same source and
-config; prefix hits still warm ccache and `dl/` after source moves.
+`x86-64-kernel-7.4-<source_sha>-<hash of config/x86_64.config>` with a
+`x86-64-kernel-7.4-` restore prefix. Exact hits reuse the same source and
+config; prefix hits still warm ccache and `dl/` after the branch moves.
 
-### Config injection
+### Config
 
-`config/x86_64.config` is a minimal diffconfig. `prepare-config.sh` appends
-developer/ccache/host-BPF options and the three input switches (writing the
-`# CONFIG_... is not set` form when off), runs `make defconfig`, then
-asserts `CONFIG_TARGET_x86_64=y` and, for the testing kernel,
-`CONFIG_LINUX_7_4=y`. Failing here costs seconds instead of hours.
+`config/x86_64.config` is a minimal diffconfig and holds the fixed
+switches (`CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`,
+`CONFIG_ALL_NONSHARED=y`). `prepare-config.sh` appends
+developer/ccache/host-BPF options, runs `make defconfig`, then asserts
+`CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y`. Failing here costs
+seconds instead of hours.
 
 ### Release naming
 
-Artifacts and releases are named `openwrt-x86-64-<date>-kernel-<version>`
-and tagged `x86_64-<date>-kernel-<version>`, with Asia/Shanghai dates and
-the kernel version read from the built manifest, so names describe what
-actually built rather than what was requested.
+The release tag and name are fixed as `x86_64`; each build deletes the
+previous release and its tag before publishing, so assets never
+accumulate. Artifacts and files keep the
+`openwrt-x86-64-<date>-kernel-<version>` prefix, with Asia/Shanghai dates
+and the kernel version read from the built manifest, so names describe
+what actually built.
 
 ### Cleanup without third-party actions
 
 Retention is enforced by `scripts/cleanup.sh` with the `gh` CLI, so no
-third-party deletion action receives write access. It is manual only and
-defaults to dry-run.
+third-party deletion action receives write access. It is manual only,
+defaults to dry-run, and never deletes the fixed `x86_64` release.

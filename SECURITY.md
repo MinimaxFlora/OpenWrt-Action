@@ -26,7 +26,7 @@ Workflows request the minimum `GITHUB_TOKEN` permissions they need:
 | `qc.yml` | `contents: read` | Lint and test only. |
 
 No workflow uses `write-all`, and no personal access token is stored in this
-repository. Workflow inputs reach shell only through `env:` variables, so a
+repository. Cleanup workflow inputs reach shell only through `env:` variables, so a
 crafted input cannot inject shell commands.
 
 ## Third-party actions

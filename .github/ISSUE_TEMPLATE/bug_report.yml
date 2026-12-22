@@ -1,4 +1,4 @@
-# Build failures are only reproducible with the exact source ref and run log.
+# Build failures are only reproducible with the exact source commit and run log.
 name: Bug report
 description: Report a failed build, a broken release, or incorrect documentation.
 title: "[Bug]: "
@@ -8,13 +8,13 @@ body:
     attributes:
       value: |
         Thanks for reporting. Firmware is built manually, so the workflow run
-        link and the exact source ref are required to reproduce the problem.
+        link and the exact source commit are required to reproduce the problem.
   - type: input
-    id: source-ref
+    id: source-commit
     attributes:
-      label: Source ref
-      description: The `source_ref` input used for the build, for example `kernel-7.4`.
-      placeholder: kernel-7.4
+      label: Source commit
+      description: The MinimaxFlora/openwrt commit recorded in the release notes.
+      placeholder: 0123456789abcdef0123456789abcdef01234567
     validations:
       required: true
   - type: input
