@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Synthetic fixtures keep these tests fast and independent of a real build.
 set -uo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,7 +36,6 @@ line_before() {
     [[ -n "$first" && -n "$second" && "$first" -lt "$second" ]]
 }
 
-# Workflow shape is parsed, not just grepped, so defaults are really checked.
 workflow_shape() {
     python3 - <<'PY'
 import sys
@@ -222,7 +220,6 @@ organize_fixture() {
     compgen -G "$out/openwrt-x86-64-*-kernel-7.4-*manifest" >/dev/null || return 1
     (
         cd "$out" || exit 1
-        # The glob expands to the single regenerated sums file.
         sha256sum -c --quiet -- *sha256sums
     )
 }
@@ -250,7 +247,6 @@ release_notes_fixture() {
 }
 check "release-notes records ref, sha, kernel, and files" release_notes_fixture
 
-# A fake gh proves dry-run deletes nothing and real mode deletes the excess.
 make_fake_gh() {
     local bin="$tmp_dir/fakebin"
     mkdir -p "$bin" "$tmp_dir/gh-fixture"
@@ -273,7 +269,6 @@ PY
     done
     cat >"$bin/gh" <<'EOF'
 #!/usr/bin/env bash
-# Fake gh: fixture reads are served, deletions are only logged.
 set -euo pipefail
 if [[ "${1:-} ${2:-}" == "release list" ]]; then
     cat "$GH_FIXTURE_DIR/releases.json"

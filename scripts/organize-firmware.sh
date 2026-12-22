@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Prefixed names keep releases self-describing after download.
 set -euo pipefail
 
 source_dir="${1:?usage: organize-firmware.sh <openwrt-source-dir> <output-dir>}"
@@ -37,7 +36,6 @@ prefix="openwrt-x86-64-${firmware_date}-kernel-${kernel_version}-"
 
 mkdir -p "$output_dir"
 
-# Only user-facing artifacts are published; build intermediates stay behind.
 for pattern in "*combined*.img.gz" "*kernel.bin" "*.manifest" "config.buildinfo"; do
     for file in "$bin_dir"/$pattern; do
         [[ -e "$file" ]] || continue

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Retention is enforced with the gh CLI so no third-party cleanup action
-# needs write access to releases or workflow runs.
+# The gh CLI avoids giving a third-party action write access to releases.
 set -euo pipefail
 
 keep_releases="${KEEP_RELEASES:-10}"
@@ -33,8 +32,7 @@ fi
 
 echo "cleanup: keep_releases=$keep_releases keep_run_days=$keep_run_days dry_run=$dry_run"
 
-# The fixed x86_64 release is the current firmware and is never pruned;
-# other releases beyond the newest N are deleted together with their tags.
+# The fixed x86_64 release is the current firmware and is never pruned.
 release_tags="$(
     gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
         --json tagName,createdAt |
@@ -57,8 +55,7 @@ while IFS= read -r tag; do
     fi
 done <<<"$release_tags"
 
-# Runs are pruned by age, but each workflow keeps its newest runs so recent
-# history survives even when builds are infrequent.
+# Each workflow keeps its newest runs so history survives infrequent builds.
 run_ids="$(
     gh api --paginate \
         "repos/${GITHUB_REPOSITORY}/actions/runs?status=completed&per_page=100" \

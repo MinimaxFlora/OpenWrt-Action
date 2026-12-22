@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
-# Own dependency script because sbwml openwrt-build-setup hardcodes noble
-# apt sources, which break the ubuntu-26.04 runner image.
+# Own script: sbwml openwrt-build-setup hardcodes noble apt sources.
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-# Runner-native sources keep package versions aligned with the runner image.
 sudo apt-get update
 
-# Package set follows the sbwml setup list, adapted to 26.04 names such as
-# libncurses-dev, plus libbpf-dev for the host BPF toolchain.
+# Package set follows sbwml, adapted to 26.04 names plus libbpf-dev.
 sudo apt-get install -y --no-install-recommends \
     ack \
     antlr3 \
@@ -88,8 +85,7 @@ sudo apt-get install -y --no-install-recommends \
     zstd \
     libbpf-dev
 
-# Some OpenWrt host tools probe docker-init, so expose it when available
-# without letting an optional package fail the whole build.
+# docker-init is probed by some host tools but must never fail the build.
 if sudo apt-get install -y --no-install-recommends docker.io; then
     if [[ -e /usr/libexec/docker/docker-init ]]; then
         sudo ln -sf /usr/libexec/docker/docker-init /usr/local/bin/docker-init
@@ -101,5 +97,4 @@ else
     echo "docker.io install failed; continuing without docker-init"
 fi
 
-# Dropping apt lists returns disk space to the firmware build.
 sudo apt-get clean

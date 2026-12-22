@@ -53,7 +53,6 @@ jobs:
       - name: YAML lint
         run: yamllint .github/ .yamllint.yml
 
-      # yamllint checks style; a real parser catches structural breakage.
       - name: YAML parse
         run: |
           python3 - <<'PY'
@@ -71,7 +70,6 @@ jobs:
           sys.exit(0)
           PY
 
-      # Comments stay English so every maintainer can review them.
       - name: Comments are English
         run: |
           python3 - <<'PY'

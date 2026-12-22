@@ -7,7 +7,6 @@ on:
 env:
   SOURCE_REF: kernel-7.4
 
-# Release publishing is the only write this workflow needs.
 permissions:
   contents: write
 
@@ -22,8 +21,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     steps:
-      # free-disk must run first because it mounts the merged volume on the
-      # workspace and clears /opt before LLVM is installed there.
+      # free-disk first: it mounts the workspace volume and clears /opt.
       - name: Free disk space
         uses: sbwml/actions@free-disk
         with:
@@ -47,7 +45,6 @@ jobs:
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
 
-      # Exact key per source commit and config, prefix fallback for warmth.
       - name: Restore ccache and download cache
         uses: actions/cache@v6
         with:
@@ -80,8 +77,7 @@ jobs:
           make download -j"$(nproc)"
           find dl -type f -size -1024c -delete
 
-      # Single-thread verbose retry surfaces the real error behind parallel
-      # build noise without rerunning the whole workflow.
+      # Single-thread retry surfaces the real error behind parallel noise.
       - name: Compile firmware
         working-directory: openwrt
         run: make -j"$(nproc)" || make -j1 V=s

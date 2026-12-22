@@ -1,4 +1,3 @@
-# Weekly updates keep action tags current without noisy daily pull requests.
 version: 2
 updates:
   - package-ecosystem: github-actions
