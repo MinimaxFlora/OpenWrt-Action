@@ -130,7 +130,7 @@ check "config selects x86 target" contains config/x86_64.config "CONFIG_TARGET_x
 check "config selects x86_64 target" contains config/x86_64.config "CONFIG_TARGET_x86_64=y"
 check "config selects generic device" contains config/x86_64.config "CONFIG_TARGET_x86_64_DEVICE_generic=y"
 check "config includes LuCI" contains config/x86_64.config "CONFIG_PACKAGE_luci=y"
-check "config includes Simplified Chinese LuCI" contains config/x86_64.config "CONFIG_PACKAGE_luci-i18n-base-zh-cn=y"
+check "config includes Simplified Chinese LuCI" contains config/x86_64.config "CONFIG_LUCI_LANG_zh_Hans=y"
 check "config enables testing kernel" contains config/x86_64.config "CONFIG_TESTING_KERNEL=y"
 check "config enables all kmods" contains config/x86_64.config "CONFIG_ALL_KMODS=y"
 check "config enables all nonshared" contains config/x86_64.config "CONFIG_ALL_NONSHARED=y"

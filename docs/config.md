@@ -31,6 +31,7 @@ CONFIG_PACKAGE_coremark=y
 CONFIG_TARGET_KERNEL_PARTSIZE=32
 CONFIG_TARGET_ROOTFS_PARTSIZE=944
 CONFIG_KERNEL_KALLSYMS=y
+CONFIG_KERNEL_PERF_EVENTS=y
 CONFIG_PACKAGE_perf=y
 
 ### Kernel driver ###
@@ -61,7 +62,7 @@ CONFIG_PACKAGE_kmod-sound-hda-intel=y
 
 ### Packages ###
 CONFIG_PACKAGE_luci=y
-CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
+CONFIG_LUCI_LANG_zh_Hans=y
 ```
 
 Section comments use the one-line `### Title ###` form.
