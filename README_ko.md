@@ -45,7 +45,7 @@
 
 ## 설정
 
-펌웨어를 변경하려면 `config/x86_64.config`를 편집하세요. 이는 diffconfig이며 `make defconfig`가 소스 기본값에 대해 확장하므로, 기본값과 다른 항목만 적습니다. 기본 설정은 x86_64 범용 대상, 간체 중국어가 포함된 LuCI, 512 MB 루트 파일 시스템 파티션을 선택합니다.
+펌웨어를 변경하려면 `config/x86_64.config`를 편집하세요. 이는 diffconfig이며 `make defconfig`가 소스 기본값에 대해 확장하므로, 기본값과 다른 항목만 적습니다. 기본 설정은 x86_64 범용 대상, 간체 중국어가 포함된 LuCI, 944 MB 루트 파일 시스템 파티션을 선택합니다.
 
 고정 스위치 `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`는 설정 파일 자체에 들어 있습니다. `scripts/prepare-config.sh`는 `defconfig` 후 `CONFIG_TARGET_x86_64=y`와 `CONFIG_LINUX_7_4=y`를 검증합니다. 자세한 내용은 [docs/config.md](docs/config.md)를 참고하세요.
 

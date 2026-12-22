@@ -45,7 +45,7 @@
 
 ## 配置
 
-修改固件请编辑 `config/x86_64.config`。它是 diffconfig：`make defconfig` 会按源码默认值展开，所以只写与默认不同的项。默认配置选择 x86_64 通用目标、带简体中文的 LuCI，以及 512 MB 根文件系统分区。
+修改固件请编辑 `config/x86_64.config`。它是 diffconfig：`make defconfig` 会按源码默认值展开，所以只写与默认不同的项。默认配置选择 x86_64 通用目标、带简体中文的 LuCI，以及 944 MB 根文件系统分区。
 
 固定开关 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` 就写在配置文件里。`scripts/prepare-config.sh` 在 `defconfig` 后断言 `CONFIG_TARGET_x86_64=y` 与 `CONFIG_LINUX_7_4=y`。详见 [docs/config.md](docs/config.md)。
 

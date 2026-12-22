@@ -45,7 +45,7 @@
 
 ## 設定
 
-ファームウェアを変更するには `config/x86_64.config` を編集します。これは diffconfig で、`make defconfig` がソースのデフォルトに対して展開するため、デフォルトと異なる項目だけを書きます。デフォルト設定は x86_64 汎用ターゲット、簡体字中国語付き LuCI、512 MB のルートファイルシステムパーティションを選択します。
+ファームウェアを変更するには `config/x86_64.config` を編集します。これは diffconfig で、`make defconfig` がソースのデフォルトに対して展開するため、デフォルトと異なる項目だけを書きます。デフォルト設定は x86_64 汎用ターゲット、簡体字中国語付き LuCI、944 MB のルートファイルシステムパーティションを選択します。
 
 固定スイッチ `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` は設定ファイル自体に書かれています。`scripts/prepare-config.sh` は `defconfig` の後に `CONFIG_TARGET_x86_64=y` と `CONFIG_LINUX_7_4=y` を検証します。詳しくは [docs/config.md](docs/config.md) を参照してください。
 

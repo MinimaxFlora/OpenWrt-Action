@@ -45,7 +45,7 @@
 
 ## 設定
 
-修改韌體請編輯 `config/x86_64.config`。它是 diffconfig：`make defconfig` 會依原始碼預設值展開，所以只寫與預設不同的項目。預設設定選擇 x86_64 通用目標、帶簡體中文的 LuCI，以及 512 MB 根檔案系統分割區。
+修改韌體請編輯 `config/x86_64.config`。它是 diffconfig：`make defconfig` 會依原始碼預設值展開，所以只寫與預設不同的項目。預設設定選擇 x86_64 通用目標、帶簡體中文的 LuCI，以及 944 MB 根檔案系統分割區。
 
 固定開關 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` 就寫在設定檔裡。`scripts/prepare-config.sh` 在 `defconfig` 後斷言 `CONFIG_TARGET_x86_64=y` 與 `CONFIG_LINUX_7_4=y`。詳見 [docs/config.md](docs/config.md)。
 
