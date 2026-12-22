@@ -131,10 +131,12 @@ jobs:
           make download -j"$(nproc)"
           find dl -type f -size -1024c -delete
 
-      # Single-thread retry surfaces the real error behind parallel noise.
+      # A restrictive umask makes rootfs dirs 0770 and breaks ubusd startup.
       - name: Compile firmware
         working-directory: openwrt
-        run: make -j"$(nproc)" || make -j1 V=s
+        run: |
+          umask 022
+          make -j"$(nproc)" || make -j1 V=s
 
       - name: Organize firmware
         run: bash scripts/organize-firmware.sh openwrt upload

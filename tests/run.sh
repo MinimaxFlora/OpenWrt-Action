@@ -111,6 +111,7 @@ check "build workflow has no pull request trigger" not_contains .github/workflow
 check "build workflow has no schedule trigger" not_contains .github/workflows/build.yml "schedule"
 check "build workflow runs on ubuntu-26.04" contains .github/workflows/build.yml "runs-on: ubuntu-26.04"
 check "cleanup workflow has no schedule trigger" not_contains .github/workflows/cleanup.yml "schedule"
+check "compile step pins umask 022" contains .github/workflows/build.yml "umask 022"
 check "qc workflow never compiles with make" not_contains .github/workflows/qc.yml "make -j"
 check "qc workflow never downloads firmware sources" not_contains .github/workflows/qc.yml "make download"
 check "checkout action is v7" contains .github/workflows/build.yml "actions/checkout@v7"
