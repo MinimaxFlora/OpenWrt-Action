@@ -6,13 +6,13 @@
 workflow_dispatch (manual only)
         |
         v
-sbwml/actions@free-disk        merged volume on workspace, swap 8 GB
+free-disk (inlined)            merged volume on workspace, swap 8 GB
         |
         v
 actions/checkout@v7            this repository
         |
         v
-sbwml/actions@install-llvm     clang into /opt/clang
+install LLVM (inlined)         clang into /opt/clang
         |
         v
 scripts/install-dependencies.sh  runner-native apt packages
@@ -55,7 +55,8 @@ branch, kernel, and release are fixed, so starting it is the only choice.
 
 ### Own dependency script
 
-`sbwml/actions@openwrt-build-setup` hardcodes noble (24.04) apt sources,
+The upstream openwrt-build-setup action hardcodes noble (24.04) apt
+sources,
 which break the `ubuntu-26.04` runner. `scripts/install-dependencies.sh`
 keeps its package set, adapted to 26.04 names (`libncurses-dev` instead of
 `libncurses5-dev`, plus `libbpf-dev` for the host BPF toolchain), and
@@ -64,9 +65,13 @@ best-effort so it cannot fail the build.
 
 ### Step order
 
-`free-disk` mounts its merged volume on the workspace and clears `/opt`, so
-it must run before checkout (which populates the workspace) and before
-`install-llvm` (which installs into `/opt/clang`).
+The inlined free-disk step mounts its merged volume on the workspace and
+clears `/opt`, so it must run before checkout (which populates the
+workspace) and before the LLVM install step (which installs into
+`/opt/clang`). It lives in `build.yml` rather than `scripts/` because
+repository files do not exist on the runner before checkout. Both steps
+are adapted from sbwml/actions (MIT, Copyright (c) 2024 Bard); the LLVM
+tarball still comes from the sbwml/openwrt-llvm-toolchain releases.
 
 ### Cache key
 

@@ -67,7 +67,7 @@ UEFI 부팅에는 `combined-efi` 이미지를, 레거시 BIOS 부팅에는 일�
 
 ## 동작 방식
 
-빌드는 먼저 디스크 공간을 확보하고(`sbwml/actions@free-disk`. 병합된 볼륨을 작업 공간에 마운트하므로 체크아웃보다 먼저 실행합니다), 이 저장소를 체크아웃하고, LLVM을 설치하고(`sbwml/actions@install-llvm`), 러너 기본 apt 소스에서 빌드 의존성을 설치하고, OpenWrt 소스를 클론하고, 캐시를 복원하고, feeds를 업데이트하고, 설정을 준비·검증하고, 소스를 다운로드하고, 컴파일하고(실패 시 단일 스레드 상세 출력으로 자동 재시도), 마지막으로 정리, 업로드하고 이전 릴리스를 교체하는 `x86_64` 릴리스를 게시합니다. 전체 흐름과 설계 결정은 [docs/architecture.md](docs/architecture.md)를 참고하세요.
+빌드는 먼저 디스크 공간을 확보하고(인라인 free-disk 단계. 병합된 볼륨을 작업 공간에 마운트하므로 체크아웃보다 먼저 실행합니다), 이 저장소를 체크아웃하고, LLVM을 설치하고(인라인 단계), 러너 기본 apt 소스에서 빌드 의존성을 설치하고, OpenWrt 소스를 클론하고, 캐시를 복원하고, feeds를 업데이트하고, 설정을 준비·검증하고, 소스를 다운로드하고, 컴파일하고(실패 시 단일 스레드 상세 출력으로 자동 재시도), 마지막으로 정리, 업로드하고 이전 릴리스를 교체하는 `x86_64` 릴리스를 게시합니다. 전체 흐름과 설계 결정은 [docs/architecture.md](docs/architecture.md)를 참고하세요.
 
 ## 문서
 
@@ -93,7 +93,7 @@ UEFI 부팅에는 `combined-efi` 이미지를, 레거시 BIOS 부팅에는 일�
 
 ## 감사의 말
 
-- 디스크 확보와 LLVM 설치 액션을 제공하는 [sbwml/actions](https://github.com/sbwml/actions).
+- 디스크 확보와 LLVM 설치 로직(인라인 적용, MIT)을 제공하는 [sbwml/actions](https://github.com/sbwml/actions)과 LLVM tarball을 제공하는 [sbwml/openwrt-llvm-toolchain](https://github.com/sbwml/openwrt-llvm-toolchain).
 - 캐시 키와 보존 정리 등 빌드 워크플로 아이디어를 제공하는 [ophub](https://github.com/ophub)와 [VIKINGYFY](https://github.com/VIKINGYFY).
 - 펌웨어 자체를 제공하는 [OpenWrt](https://openwrt.org/) 프로젝트와 기여자들.
 

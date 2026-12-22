@@ -67,7 +67,7 @@ UEFI 启动使用 `combined-efi` 镜像，传统 BIOS 启动使用普通的 `com
 
 ## 工作原理
 
-编译先释放磁盘空间（`sbwml/actions@free-disk`，必须在检出代码之前，因为它把合并卷挂载到工作区），然后检出本仓库、安装 LLVM（`sbwml/actions@install-llvm`）、用运行器原生软件源安装编译依赖、克隆 OpenWrt 源码、恢复缓存、更新 feeds、准备并校验配置、下载源码、编译（失败时自动单线程详细重试），最后整理、上传并发布 `x86_64` 版本，替换旧版本。完整链路与设计取舍见 [docs/architecture.md](docs/architecture.md)。
+编译先释放磁盘空间（内联的 free-disk 步骤，必须在检出代码之前，因为它把合并卷挂载到工作区），然后检出本仓库、安装 LLVM（内联步骤）、用运行器原生软件源安装编译依赖、克隆 OpenWrt 源码、恢复缓存、更新 feeds、准备并校验配置、下载源码、编译（失败时自动单线程详细重试），最后整理、上传并发布 `x86_64` 版本，替换旧版本。完整链路与设计取舍见 [docs/architecture.md](docs/architecture.md)。
 
 ## 文档
 
@@ -93,7 +93,7 @@ UEFI 启动使用 `combined-efi` 镜像，传统 BIOS 启动使用普通的 `com
 
 ## 致谢
 
-- [sbwml/actions](https://github.com/sbwml/actions) 提供的释放磁盘与 LLVM 安装动作。
+- [sbwml/actions](https://github.com/sbwml/actions)（MIT）提供的释放磁盘与 LLVM 安装逻辑（已内联适配），以及 [sbwml/openwrt-llvm-toolchain](https://github.com/sbwml/openwrt-llvm-toolchain) 提供的 LLVM 压缩包。
 - [ophub](https://github.com/ophub) 与 [VIKINGYFY](https://github.com/VIKINGYFY) 的编译工作流思路，如缓存键设计与保留清理。
 - [OpenWrt](https://openwrt.org/) 项目及其贡献者提供的固件本身。
 

@@ -43,10 +43,10 @@ source → cache restore → feeds → `prepare-config.sh` → config assertions
 - Manual trigger gate: never add `push`, `pull_request`, or `schedule` to
   `build.yml`, and never start a build without the maintainer explicitly
   asking. Pushing runs QC only.
-- Step order: `sbwml/actions@free-disk` runs before `actions/checkout`
-  (it mounts the merged volume on the workspace) and before
-  `sbwml/actions@install-llvm` (it clears `/opt`).
-- Never reference `sbwml/actions@openwrt-build-setup`: it hardcodes noble
+- Step order: the inlined free-disk step runs before `actions/checkout`
+  (it mounts the merged volume on the workspace) and before the inlined
+  LLVM install step (it clears `/opt`).
+- Never use the upstream openwrt-build-setup action: it hardcodes noble
   (24.04) apt sources that break the `ubuntu-26.04` runner. Dependencies
   live in `scripts/install-dependencies.sh`.
 - The build takes no inputs: fixed `kernel-7.4` source branch, fixed

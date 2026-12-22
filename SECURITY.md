@@ -31,9 +31,12 @@ crafted input cannot inject shell commands.
 
 ## Third-party actions
 
-The build relies on third-party actions (`sbwml/actions@free-disk`,
-`sbwml/actions@install-llvm`, `softprops/action-gh-release`) plus the
-official `actions/*` actions. These run with the workflow token, so treat
+The build relies on one third-party action
+(`softprops/action-gh-release`) plus the official `actions/*` actions.
+The free-disk and LLVM install steps are inlined in `build.yml` (adapted
+from sbwml/actions, MIT); the LLVM tarball is downloaded from the
+sbwml/openwrt-llvm-toolchain releases, so treat bumping that version as a
+security-sensitive change too. These run with the workflow token, so treat
 adding or changing an action reference as a security-sensitive change:
 prefer well-known publishers, keep tags current via Dependabot, and review
 what a new action does before merging. Cleanup deliberately uses the `gh`

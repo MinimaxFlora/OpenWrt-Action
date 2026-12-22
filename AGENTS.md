@@ -15,10 +15,12 @@ this repository; this file only pins the hard rules.
   source of truth for the firmware diffconfig, including
   `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and
   `CONFIG_ALL_NONSHARED=y`.
-- `sbwml/actions@free-disk` runs before `actions/checkout` and before
-  `sbwml/actions@install-llvm`. Do not reference
-  `sbwml/actions@openwrt-build-setup`: it hardcodes noble apt sources that
-  break the ubuntu-26.04 runner. Dependencies live in
+- The inlined free-disk step in `build.yml` runs before
+  `actions/checkout` and before the inlined LLVM install step: it mounts
+  the merged volume on the workspace and clears `/opt`, and repository
+  files do not exist on the runner yet, so it cannot move into `scripts/`.
+  The upstream openwrt-build-setup action hardcodes noble apt sources that
+  break the ubuntu-26.04 runner; dependencies live in
   `scripts/install-dependencies.sh`.
 - Comments are English only, one concise line explaining why, not what.
   Preserve copyright, license, and security headers.

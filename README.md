@@ -67,7 +67,7 @@ The **Cleanup** workflow is manual only and defaults to dry-run, so the first ru
 
 ## How it works
 
-The build frees disk space first (`sbwml/actions@free-disk`, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (`sbwml/actions@install-llvm`), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, restores caches, updates feeds, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the `x86_64` release, replacing the previous one. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
+The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, restores caches, updates feeds, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the `x86_64` release, replacing the previous one. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
 
 ## Documentation
 
@@ -93,7 +93,7 @@ No. This repository is intentionally x86_64-only; the config, scripts, and relea
 
 ## Acknowledgements
 
-- [sbwml/actions](https://github.com/sbwml/actions) for the free-disk and LLVM setup actions.
+- [sbwml/actions](https://github.com/sbwml/actions) (MIT) for the free-disk and LLVM setup logic adapted inline, and [sbwml/openwrt-llvm-toolchain](https://github.com/sbwml/openwrt-llvm-toolchain) for the LLVM tarball.
 - [ophub](https://github.com/ophub) and [VIKINGYFY](https://github.com/VIKINGYFY) for build-workflow ideas such as cache keying and retention cleanup.
 - The [OpenWrt](https://openwrt.org/) project and its contributors for the firmware itself.
 

@@ -67,7 +67,7 @@ UEFI ブートには `combined-efi` イメージ、レガシー BIOS ブート�
 
 ## 仕組み
 
-ビルドはまずディスク容量を解放し（`sbwml/actions@free-disk`。マージしたボリュームをワークスペースにマウントするため、チェックアウトより前に実行します）、このリポジトリをチェックアウトし、LLVM をインストールし（`sbwml/actions@install-llvm`）、ランナー標準の apt ソースからビルド依存関係をインストールし、OpenWrt ソースをクローンし、キャッシュを復元し、feeds を更新し、設定を準備・検証し、ソースをダウンロードし、コンパイルし（失敗時はシングルスレッドの詳細出力で自動再試行）、最後に整理、アップロードし、前回分を置き換える `x86_64` リリースを公開します。全体の流れと設計判断は [docs/architecture.md](docs/architecture.md) を参照してください。
+ビルドはまずディスク容量を解放し（インラインの free-disk ステップ。マージしたボリュームをワークスペースにマウントするため、チェックアウトより前に実行します）、このリポジトリをチェックアウトし、LLVM をインストールし（インラインステップ）、ランナー標準の apt ソースからビルド依存関係をインストールし、OpenWrt ソースをクローンし、キャッシュを復元し、feeds を更新し、設定を準備・検証し、ソースをダウンロードし、コンパイルし（失敗時はシングルスレッドの詳細出力で自動再試行）、最後に整理、アップロードし、前回分を置き換える `x86_64` リリースを公開します。全体の流れと設計判断は [docs/architecture.md](docs/architecture.md) を参照してください。
 
 ## ドキュメント
 
@@ -93,7 +93,7 @@ UEFI ブートには `combined-efi` イメージ、レガシー BIOS ブート�
 
 ## 謝辞
 
-- ディスク解放と LLVM セットアップのアクションを提供する [sbwml/actions](https://github.com/sbwml/actions)。
+- ディスク解放と LLVM セットアップのロジック（インライン適応、MIT）を提供する [sbwml/actions](https://github.com/sbwml/actions) と、LLVM tarball を提供する [sbwml/openwrt-llvm-toolchain](https://github.com/sbwml/openwrt-llvm-toolchain)。
 - キャッシュキーや保持クリーンアップなど、ビルドワークフローのアイデアを提供する [ophub](https://github.com/ophub) と [VIKINGYFY](https://github.com/VIKINGYFY)。
 - ファームウェア自体を提供する [OpenWrt](https://openwrt.org/) プロジェクトとその貢献者。
 

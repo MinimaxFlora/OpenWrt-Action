@@ -16,10 +16,10 @@ instead of cancelling each other.
 
 ## What the run does
 
-1. Frees disk space and adds swap (`sbwml/actions@free-disk`, before
+1. Frees disk space and adds swap (inlined free-disk step, before
    checkout).
-2. Checks out this repository and installs LLVM
-   (`sbwml/actions@install-llvm`).
+2. Checks out this repository and installs LLVM 23.0.1 into `/opt/clang`
+   (inlined step; tarball from sbwml/openwrt-llvm-toolchain releases).
 3. Installs build dependencies with `scripts/install-dependencies.sh`.
 4. Clones the source and records `SOURCE_SHA`.
 5. Restores `openwrt/.ccache` and `openwrt/dl` from cache.

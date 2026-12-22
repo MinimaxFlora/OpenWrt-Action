@@ -117,10 +117,12 @@ check "checkout action is v7" contains .github/workflows/build.yml "actions/chec
 check "upload-artifact action is v7" contains .github/workflows/build.yml "actions/upload-artifact@v7"
 check "cache action is v6" contains .github/workflows/build.yml "actions/cache@v6"
 check "release action is v3" contains .github/workflows/build.yml "softprops/action-gh-release@v3"
-check "free-disk action is referenced" contains .github/workflows/build.yml "sbwml/actions@free-disk"
-check "install-llvm action is referenced" contains .github/workflows/build.yml "sbwml/actions@install-llvm"
-check "free-disk runs before checkout" line_before .github/workflows/build.yml "sbwml/actions@free-disk" "actions/checkout@v7"
-check "install-llvm runs after checkout" line_before .github/workflows/build.yml "actions/checkout@v7" "sbwml/actions@install-llvm"
+check "no sbwml actions reference remains" not_contains .github/workflows/build.yml "sbwml/actions""@"
+check "free-disk step runs before checkout" line_before .github/workflows/build.yml "name: Free disk space" "actions/checkout@v7"
+check "LLVM install runs after checkout" line_before .github/workflows/build.yml "actions/checkout@v7" "name: Install LLVM"
+check "free-disk creates 8 GB swap" contains .github/workflows/build.yml "dd if=/dev/zero of=/mnt/swapfile bs=1G count=8"
+check "free-disk builds the LVM volume" contains .github/workflows/build.yml "lvcreate -n runner -l 100%FREE github"
+check "LLVM tarball is clang 23.0.1" contains .github/workflows/build.yml "sbwml/openwrt-llvm-toolchain/releases/download/23.0.1/clang-23.0.1-x86_64-unknown-linux-gnu.tar.xz"
 check "build never uses the noble-based setup action" not_contains .github/workflows/build.yml "openwrt-build-setup"
 check "all YAML and JSON files parse" yaml_parse_all
 
