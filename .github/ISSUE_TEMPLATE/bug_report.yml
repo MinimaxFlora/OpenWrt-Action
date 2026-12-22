@@ -1,0 +1,59 @@
+# Build failures are only reproducible with the exact source ref and run log.
+name: Bug report
+description: Report a failed build, a broken release, or incorrect documentation.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Firmware is built manually, so the workflow run
+        link and the exact source ref are required to reproduce the problem.
+  - type: input
+    id: source-ref
+    attributes:
+      label: Source ref
+      description: The `source_ref` input used for the build, for example `kernel-7.4`.
+      placeholder: kernel-7.4
+    validations:
+      required: true
+  - type: input
+    id: kernel-version
+    attributes:
+      label: Kernel version
+      description: The kernel version from the release name or manifest, if known.
+      placeholder: "7.4"
+    validations:
+      required: false
+  - type: input
+    id: workflow-run
+    attributes:
+      label: Workflow run link
+      description: Link to the failed or incorrect GitHub Actions run.
+      placeholder: https://github.com/MinimaxFlora/OpenWrt-Action/actions/runs/...
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the failure and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log output
+      description: Paste the failing step output. Remove tokens and subscription URLs first.
+      render: shell
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked the troubleshooting guide.
+          required: true
+        - label: I removed tokens, passwords, and subscription URLs from the log.
+          required: true

@@ -1,0 +1,102 @@
+# QC runs on every change but never compiles firmware.
+name: QC
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qc:
+    name: Lint and test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v7
+
+      # Pinned tool versions keep QC results reproducible across runs.
+      - name: Install QC tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck
+          curl -fsSL -o /tmp/shfmt \
+            https://github.com/mvdan/sh/releases/download/v3.12.0/shfmt_v3.12.0_linux_amd64
+          sudo install -m 0755 /tmp/shfmt /usr/local/bin/shfmt
+          curl -fsSL -o /tmp/actionlint.tar.gz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          sudo install -m 0755 /tmp/actionlint /usr/local/bin/actionlint
+          # The runner Python is externally managed, so pip needs the flag.
+          python3 -m pip install --break-system-packages \
+            yamllint==1.38.0 pyyaml==6.0.2
+
+      - name: Shell syntax and shellcheck
+        run: |
+          bash -n scripts/*.sh tests/*.sh
+          shellcheck scripts/*.sh tests/*.sh
+
+      - name: Shell formatting
+        run: shfmt -i 4 -d scripts tests
+
+      - name: Workflow lint
+        run: actionlint
+
+      - name: YAML lint
+        run: yamllint .github/ .yamllint.yml
+
+      # yamllint checks style; a real parser catches structural breakage.
+      - name: YAML parse
+        run: |
+          python3 - <<'PY'
+          import glob
+          import sys
+
+          import yaml
+
+          files = sorted(glob.glob(".github/**/*.yml", recursive=True))
+          files.append(".yamllint.yml")
+          for path in files:
+              with open(path, encoding="utf-8") as handle:
+                  yaml.safe_load(handle)
+              print(f"parsed {path}")
+          sys.exit(0)
+          PY
+
+      # Comments stay English so every maintainer can review them.
+      - name: Comments are English
+        run: |
+          python3 - <<'PY'
+          import glob
+          import re
+          import sys
+
+          pattern = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]")
+          files = []
+          for base in ("scripts", "tests", "config", ".github"):
+              files.extend(glob.glob(f"{base}/**/*", recursive=True))
+          bad = []
+          for path in sorted(files):
+              try:
+                  with open(path, encoding="utf-8") as handle:
+                      for number, line in enumerate(handle, 1):
+                          if "#" in line and pattern.search(line.split("#", 1)[1]):
+                              bad.append(f"{path}:{number}: {line.strip()}")
+              except (IsADirectoryError, UnicodeDecodeError):
+                  continue
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("all comments are English")
+          PY
+
+      - name: Repository tests
+        run: bash tests/run.sh

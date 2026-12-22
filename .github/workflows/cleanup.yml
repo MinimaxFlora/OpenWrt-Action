@@ -1,0 +1,44 @@
+# Cleanup deletes releases and runs, so it is manual and dry-run by default.
+name: Cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_releases:
+        description: Number of newest releases to keep
+        required: true
+        type: string
+        default: "10"
+      keep_run_days:
+        description: Delete completed workflow runs older than this many days
+        required: true
+        type: string
+        default: "30"
+      dry_run:
+        description: Only print what would be deleted
+        required: true
+        type: boolean
+        default: true
+
+# Deleting releases needs contents write; deleting runs needs actions write.
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  cleanup:
+    name: Prune old releases and runs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v7
+
+      # Inputs travel through env so they cannot inject shell code.
+      - name: Run cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_RELEASES: ${{ inputs.keep_releases }}
+          KEEP_RUN_DAYS: ${{ inputs.keep_run_days }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: bash scripts/cleanup.sh

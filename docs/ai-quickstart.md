@@ -1,0 +1,89 @@
+# AI quickstart
+
+> Goal: build `MinimaxFlora/openwrt` x86_64 firmware manually on GitHub
+> Actions (`ubuntu-26.04`), defaulting to the `kernel-7.4` branch with the
+> 7.4 testing kernel, and publish traceable releases. Pushing code must
+> never compile firmware.
+
+## What this is
+
+A build pipeline only: three workflows, five shell scripts, one diffconfig,
+five READMEs, and these docs. There is no OpenWrt source in this repository;
+the build clones `https://github.com/MinimaxFlora/openwrt.git` at run time.
+The x86 target defaults to kernel 6.18 and offers 7.4 as
+`KERNEL_TESTING_PATCHVER`, so a 7.4 build requires
+`CONFIG_TESTING_KERNEL=y`.
+
+## Build chain
+
+`free-disk` → checkout → `install-llvm` → `install-dependencies.sh` → clone
+source → cache restore → feeds → `prepare-config.sh` → config assertions →
+`make download` → compile → `organize-firmware.sh` → artifact upload →
+optional `release-notes.sh` + release. Details in
+[`architecture.md`](architecture.md).
+
+## Repository map
+
+| Path | Role |
+| --- | --- |
+| `.github/workflows/build.yml` | Manual firmware build (`workflow_dispatch` only). |
+| `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
+| `.github/workflows/cleanup.yml` | Manual retention cleanup, dry-run by default. |
+| `config/x86_64.config` | Single diffconfig source for the firmware. |
+| `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
+| `scripts/prepare-config.sh` | Inject switches, run `defconfig`, assert target/kernel. |
+| `scripts/organize-firmware.sh` | Prefix artifacts, regenerate `sha256sums`. |
+| `scripts/release-notes.sh` | Generate traceable release notes. |
+| `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
+| `tests/run.sh` | Synthetic-fixture repository tests. |
+| `assets/banner.jpg` | Single shared banner for all five READMEs. |
+
+## Hard constraints
+
+- Manual trigger gate: never add `push`, `pull_request`, or `schedule` to
+  `build.yml`, and never start a build without the maintainer explicitly
+  asking. Pushing runs QC only.
+- Step order: `sbwml/actions@free-disk` runs before `actions/checkout`
+  (it mounts the merged volume on the workspace) and before
+  `sbwml/actions@install-llvm` (it clears `/opt`).
+- Never reference `sbwml/actions@openwrt-build-setup`: it hardcodes noble
+  (24.04) apt sources that break the `ubuntu-26.04` runner. Dependencies
+  live in `scripts/install-dependencies.sh`.
+- `config/x86_64.config` is the only config source. Switches
+  (`CONFIG_TESTING_KERNEL`, `CONFIG_ALL_KMODS`, `CONFIG_ALL_NONSHARED`) are
+  injected by `prepare-config.sh` from workflow inputs, never hardcoded.
+- Workflow inputs reach shell only through `env:`, never interpolated into
+  `run:` scripts.
+- Comments are English only, one concise why-line. Preserve license headers.
+- All five READMEs change together, same section order, fully translated,
+  one shared banner.
+- Batch changes locally, verify, push once. No empty commits. Do not edit
+  published releases; change the generating code instead.
+
+## Verify
+
+```sh
+bash tests/run.sh
+shellcheck scripts/*.sh tests/*.sh
+shfmt -i 4 -d scripts tests
+actionlint
+yamllint .github/ .yamllint.yml
+```
+
+QC never compiles firmware. A green QC run does not prove a firmware build
+works; only a maintainer-triggered manual build proves that.
+
+## Failure ownership
+
+- Config assertion failures (`CONFIG_TARGET_x86_64` or `CONFIG_LINUX_7_4`
+  missing) belong to `config/x86_64.config` or `prepare-config.sh`; fix
+  them before any compile starts.
+- Dependency failures on the runner belong to
+  `scripts/install-dependencies.sh`; check package names against the
+  `ubuntu-26.04` archive, not noble.
+- Source compile failures belong to `MinimaxFlora/openwrt`; reproduce with
+  the exact `source_ref` and commit recorded in the release notes or run
+  log before changing this repository.
+- Release or cleanup failures belong to `scripts/release-notes.sh`,
+  `scripts/cleanup.sh`, or workflow permissions; cleanup always starts as
+  a dry-run.

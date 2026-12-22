@@ -1,0 +1,9 @@
+# Blank issues stay disabled so reports carry the build context maintainers need.
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/MinimaxFlora/OpenWrt-Action/security/advisories/new
+    about: Report a security issue privately instead of opening a public issue.
+  - name: Documentation
+    url: https://github.com/MinimaxFlora/OpenWrt-Action/blob/main/docs/README.md
+    about: Read the build, configuration, and troubleshooting guides first.

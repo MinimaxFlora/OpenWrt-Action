@@ -1,0 +1,45 @@
+# Feature requests stay scoped to this build pipeline, not upstream OpenWrt.
+name: Feature request
+description: Suggest a change to the build workflow, configuration, or documentation.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository only builds x86_64 firmware from
+        `MinimaxFlora/openwrt`. Upstream package or kernel requests belong in
+        the source repository.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or painful today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the workflow input, config change, or documentation you want.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Build workflow
+        - Firmware configuration
+        - Release and cleanup
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: This request is about this build repository, not upstream OpenWrt.
+          required: true

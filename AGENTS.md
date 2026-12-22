@@ -1,0 +1,39 @@
+# AGENTS.md
+
+Read [`docs/ai-quickstart.md`](docs/ai-quickstart.md) first. It is the map for
+this repository; this file only pins the hard rules.
+
+## Hard rules
+
+- Firmware builds are manual only. Never add `push`, `pull_request`, or
+  `schedule` triggers to `.github/workflows/build.yml`, and never trigger a
+  build without the maintainer explicitly asking for one. Pushing code must
+  not compile firmware; only the QC workflow runs on push.
+- `config/x86_64.config` is the single source of truth for the firmware
+  diffconfig. Testing-kernel and all-kmods switches are injected by
+  `scripts/prepare-config.sh` from workflow inputs, never hardcoded there.
+- `sbwml/actions@free-disk` runs before `actions/checkout` and before
+  `sbwml/actions@install-llvm`. Do not reference
+  `sbwml/actions@openwrt-build-setup`: it hardcodes noble apt sources that
+  break the ubuntu-26.04 runner. Dependencies live in
+  `scripts/install-dependencies.sh`.
+- Comments are English only, one concise line explaining why, not what.
+  Preserve copyright, license, and security headers.
+- All five READMEs (`README.md`, `README_zh.md`, `README_zh_TW.md`,
+  `README_ja.md`, `README_ko.md`) change together, with the same section
+  order and fully translated text. There is one shared banner,
+  `assets/banner.jpg` (copied from the maintainer's ZeroWrt assets); do not
+  generate per-language banners.
+- Batch changes locally, verify, then push once. No empty commits.
+- Workflow inputs always reach shell through `env:`, never interpolated
+  directly into `run:` scripts.
+
+## Verify
+
+```sh
+bash tests/run.sh
+shellcheck scripts/*.sh tests/*.sh
+shfmt -i 4 -d scripts tests
+actionlint
+yamllint .github/ .yamllint.yml
+```

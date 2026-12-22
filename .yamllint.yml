@@ -1,0 +1,8 @@
+# Workflow files need the `on:` key and long cache keys, so relax those rules.
+extends: default
+rules:
+  document-start: disable
+  line-length:
+    max: 160
+  truthy:
+    check-keys: false

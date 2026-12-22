@@ -1,0 +1,8 @@
+# Build outputs stay out of git so releases remain the only firmware source.
+dist/
+upload/
+openwrt/
+*.img.gz
+*.manifest
+release-notes.md
+/runs.tsv
