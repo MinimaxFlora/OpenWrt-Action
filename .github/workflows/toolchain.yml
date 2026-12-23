@@ -99,16 +99,7 @@ jobs:
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
 
-      - name: Restore ccache and download cache
-        uses: actions/cache@v6
-        with:
-          path: |
-            openwrt/.ccache
-            openwrt/dl
-          key: x86-64-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
-          restore-keys: |
-            x86-64-${{ env.SOURCE_REF }}-
-
+      # No dl/ccache cache here: a warm dl/ bloats the asset past the 2 GB release limit.
       - name: Update and install feeds
         working-directory: openwrt
         run: |

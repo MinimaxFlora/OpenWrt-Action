@@ -9,7 +9,10 @@ Build OpenWrt x86_64**, which downloads and restores that prebuilt
 toolchain instead of compiling it again, and fails fast with a clear
 message if the toolchain release is missing. Rerun the toolchain
 workflow only when the source toolchain, gcc version, or config
-changes. Pushing code never compiles firmware; it only runs QC.
+changes. Pushing code never compiles firmware; it only runs QC. The
+toolchain workflow deliberately restores no dl/ccache cache: its packed
+`dl/` must contain only toolchain sources, or the asset exceeds the
+2 GB GitHub release limit.
 
 Every build clones the `kernel-7.4` branch of `zerowrt/zerowrt`
 with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
