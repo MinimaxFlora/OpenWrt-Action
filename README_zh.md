@@ -28,7 +28,7 @@
 ## 亮点
 
 - 仅手动编译：推送代码不会编译固件，自动运行的只有质量检查工作流。
-- 在 `ubuntu-26.04` 运行器上编译 `MinimaxFlora/openwrt` 的 `kernel-7.4` 分支 x86_64 固件，启用 7.4 测试内核，无需设置任何输入参数。
+- 在 `ubuntu-26.04` 运行器上编译 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64 固件，启用 7.4 测试内核，无需设置任何输入参数。
 - 唯一配置来源是 `config/x86_64.config` 一份 diffconfig，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 与 `CONFIG_ALL_NONSHARED=y`。
 - ccache 与下载缓存按源码提交和配置哈希精确匹配，并带前缀回退。
 - 每次编译都发布标签与名称均为 `x86_64` 的版本并替换旧版本，附带带前缀的固件镜像、清单文件、展开后的 `.config`，以及下载后可直接校验的 `sha256sums`。

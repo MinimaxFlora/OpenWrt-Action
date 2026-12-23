@@ -13,7 +13,7 @@ body:
     id: source-commit
     attributes:
       label: Source commit
-      description: The MinimaxFlora/openwrt commit recorded in the release notes.
+      description: The zerowrt/zerowrt commit recorded in the release notes.
       placeholder: 0123456789abcdef0123456789abcdef01234567
     validations:
       required: true

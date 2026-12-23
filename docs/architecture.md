@@ -18,7 +18,7 @@ install LLVM (inlined)         clang into /opt/clang
 scripts/install-dependencies.sh  runner-native apt packages
         |
         v
-git clone MinimaxFlora/openwrt   depth 1, kernel-7.4, record SOURCE_SHA
+git clone zerowrt/zerowrt   depth 1, kernel-7.4, record SOURCE_SHA
         |
         v
 actions/cache@v6               openwrt/.ccache + openwrt/dl

@@ -6,7 +6,7 @@ Builds are manual only and take no inputs. In GitHub, open **Actions →
 Build OpenWrt x86_64 → Run workflow** and start the run. Pushing code
 never compiles firmware; it only runs QC.
 
-Every build clones the `kernel-7.4` branch of `MinimaxFlora/openwrt`
+Every build clones the `kernel-7.4` branch of `zerowrt/zerowrt`
 with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
 and non-shared packages (fixed in `config/x86_64.config`), and publishes
 the `x86_64` release, replacing the previous one.

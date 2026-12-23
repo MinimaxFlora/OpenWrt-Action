@@ -28,7 +28,7 @@
 ## Highlights
 
 - Manual builds only: pushing code never compiles firmware; only the QC workflow runs automatically.
-- Builds the `kernel-7.4` branch of `MinimaxFlora/openwrt` for x86_64 on an `ubuntu-26.04` runner with the 7.4 testing kernel. No inputs to set.
+- Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64 on an `ubuntu-26.04` runner with the 7.4 testing kernel. No inputs to set.
 - One diffconfig (`config/x86_64.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - ccache and download caches keyed by source commit and config hash, with a prefix fallback.
 - Every build publishes the `x86_64` release (tag and name), replacing the previous one, with prefixed firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.

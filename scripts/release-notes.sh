@@ -25,7 +25,7 @@ human_size() {
     echo
     echo "## Source"
     echo
-    echo "- Repository: [MinimaxFlora/openwrt](https://github.com/MinimaxFlora/openwrt)"
+    echo "- Repository: [zerowrt/zerowrt](https://github.com/zerowrt/zerowrt)"
     echo "- Ref: \`${source_ref}\`"
     echo "- Commit: \`${source_sha}\`"
     echo "- Kernel: \`${kernel_version}\`"

@@ -8,7 +8,7 @@ body:
     attributes:
       value: |
         This repository only builds x86_64 firmware from
-        `MinimaxFlora/openwrt`. Upstream package or kernel requests belong in
+        `zerowrt/zerowrt`. Upstream package or kernel requests belong in
         the source repository.
   - type: textarea
     id: problem

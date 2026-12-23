@@ -1,6 +1,6 @@
 # AI quickstart
 
-> Goal: build `MinimaxFlora/openwrt` x86_64 firmware manually on GitHub
+> Goal: build `zerowrt/zerowrt` x86_64 firmware manually on GitHub
 > Actions (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4
 > testing kernel, and publish the `x86_64` release. Pushing code must
 > never compile firmware.
@@ -9,7 +9,7 @@
 
 A build pipeline only: three workflows, five shell scripts, one diffconfig,
 five READMEs, and these docs. There is no OpenWrt source in this repository;
-the build clones `https://github.com/MinimaxFlora/openwrt.git` at run time.
+the build clones `https://github.com/zerowrt/zerowrt.git` at run time.
 The x86 target defaults to kernel 6.18 and offers 7.4 as
 `KERNEL_TESTING_PATCHVER`, so a 7.4 build requires
 `CONFIG_TESTING_KERNEL=y`.
@@ -83,7 +83,7 @@ works; only a maintainer-triggered manual build proves that.
 - Dependency failures on the runner belong to
   `scripts/install-dependencies.sh`; check package names against the
   `ubuntu-26.04` archive, not noble.
-- Source compile failures belong to `MinimaxFlora/openwrt`; reproduce with
+- Source compile failures belong to `zerowrt/zerowrt`; reproduce with
   the exact commit recorded in the release notes or run
   log before changing this repository.
 - Release or cleanup failures belong to `scripts/release-notes.sh`,

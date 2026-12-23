@@ -94,7 +94,7 @@ jobs:
         id: source
         run: |
           git clone --depth 1 --branch "$SOURCE_REF" \
-            https://github.com/MinimaxFlora/openwrt.git openwrt
+            https://github.com/zerowrt/zerowrt.git openwrt
           source_sha="$(git -C openwrt rev-parse HEAD)"
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"

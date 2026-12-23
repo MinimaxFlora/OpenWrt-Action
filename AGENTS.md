@@ -10,7 +10,7 @@ this repository; this file only pins the hard rules.
   build without the maintainer explicitly asking for one. Pushing code must
   not compile firmware; only the QC workflow runs on push.
 - The build takes no inputs: it always clones the `kernel-7.4` branch of
-  MinimaxFlora/openwrt and always publishes the `x86_64` release (tag and
+  zerowrt/zerowrt and always publishes the `x86_64` release (tag and
   name), replacing the previous one. `config/x86_64.config` is the single
   source of truth for the firmware diffconfig, including
   `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and
