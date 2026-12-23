@@ -36,9 +36,10 @@
 
 ## ビルド方法
 
-1. [Actions タブ](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)を開き、**Build OpenWrt x86_64** を選択します。
-2. **Run workflow** をクリックします。
-3. 実行が終わるのを待って、成果物または `x86_64` リリースアセットをダウンロードします。入力はありません。ソースブランチ、カーネル、リリースは固定です。
+1. まず Actions タブで **Build toolchain x86_64** を一度実行し、プリビルド済み `toolchain-x86_64` リリースを公開します。再実行はツールチェーン、gcc、設定が変わったときだけです。
+2. [Actions タブ](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)を開き、**Build OpenWrt x86_64** を選択します。
+3. **Run workflow** をクリックします。
+4. 実行が終わるのを待って、成果物または `x86_64` リリースアセットをダウンロードします。入力はありません。ソースブランチ、カーネル、リリースは固定です。
 
 ビルドを開始できるのは書き込み権限を持つメンテナだけです。自分でビルドする場合はこのリポジトリをフォークしてください。
 

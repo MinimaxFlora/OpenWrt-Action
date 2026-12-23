@@ -115,6 +115,19 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      # Fails fast without a prebuilt toolchain instead of a silent full build.
+      - name: Restore prebuilt toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release download toolchain-x86_64 \
+              --pattern 'toolchain-x86_64.tar.zst' --output toolchain.tar.zst; then
+            echo "::error::No toolchain-x86_64 release. Run the Build toolchain x86_64 workflow first."
+            exit 1
+          fi
+          bash scripts/toolchain-restore.sh openwrt toolchain.tar.zst
+          rm -f toolchain.tar.zst
+
       - name: Prepare config
         run: bash scripts/prepare-config.sh openwrt
 

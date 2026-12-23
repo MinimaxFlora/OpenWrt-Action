@@ -36,9 +36,10 @@
 
 ## 如何編譯
 
-1. 開啟 [Actions 頁面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，選擇 **Build OpenWrt x86_64**。
-2. 點擊 **Run workflow**。
-3. 等待執行結束，下載建置產物或 `x86_64` 版本附件。沒有輸入參數：原始碼分支、核心與版本都是固定的。
+1. 先在 Actions 頁面執行一次 **Build toolchain x86_64**，發布預編譯的 `toolchain-x86_64` 版本；工具鏈、gcc 或設定變化時才需重跑。
+2. 開啟 [Actions 頁面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，選擇 **Build OpenWrt x86_64**。
+3. 點擊 **Run workflow**。
+4. 等待執行結束，下載建置產物或 `x86_64` 版本附件。沒有輸入參數：原始碼分支、核心與版本都是固定的。
 
 只有擁有寫入權限的維護者可以啟動編譯。如需自行編譯，請複刻（Fork）本儲存庫。
 

@@ -153,7 +153,7 @@ check "config BPF section is one line" contains config/x86_64.config "### BPF ##
 check "build workflow has no inputs" not_contains .github/workflows/build.yml "inputs."
 check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "softprops/action-gh-release@v3"
 check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
-check "cleanup never prunes the x86_64 release" contains scripts/cleanup.sh 'r["tagName"] != "x86_64"'
+check "cleanup never prunes fixed releases" contains scripts/cleanup.sh '"toolchain-x86_64"'
 
 readmes=(README.md README_zh.md README_zh_TW.md README_ja.md README_ko.md)
 languages=("简体中文" "繁體中文" "English" "日本語" "한국어")
@@ -351,6 +351,20 @@ no_foreign_branding() {
         "ZeroWrt" . >/dev/null 2>&1
 }
 check "no foreign project branding remains" no_foreign_branding
+
+toolchain_pack_restore() {
+    local src="$tmp_dir/tc-src"
+    local dst="$tmp_dir/tc-dst"
+    mkdir -p "$src/build_dir" "$src/staging_dir/toolchain/bin" "$src/dl" "$src/tmp" "$dst"
+    echo gcc >"$src/staging_dir/toolchain/bin/gcc"
+    echo stamp >"$src/build_dir/stamp"
+    bash scripts/toolchain-pack.sh "$src" "$tmp_dir/toolchain.tar.zst" >/dev/null || return 1
+    bash scripts/toolchain-restore.sh "$dst" "$tmp_dir/toolchain.tar.zst" >/dev/null || return 1
+    grep -qx gcc "$dst/staging_dir/toolchain/bin/gcc" &&
+        grep -qx stamp "$dst/build_dir/stamp" &&
+        ! bash scripts/toolchain-restore.sh "$dst" "$tmp_dir/missing.tar.zst" >/dev/null 2>&1
+}
+check "toolchain pack and restore round-trip" toolchain_pack_restore
 
 echo
 echo "$pass passed, $fail failed"

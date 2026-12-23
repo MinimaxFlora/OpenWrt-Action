@@ -36,9 +36,10 @@
 
 ## How to build
 
-1. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt x86_64**.
-2. Click **Run workflow**.
-3. Wait for the run to finish, then download the artifact or the `x86_64` release assets. There are no inputs: the source branch, kernel, and release are fixed.
+1. First run **Build toolchain x86_64** once (Actions tab) to publish the prebuilt `toolchain-x86_64` release; rerun it only when the toolchain, gcc, or config changes.
+2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt x86_64**.
+3. Click **Run workflow**.
+4. Wait for the run to finish, then download the artifact or the `x86_64` release assets. There are no inputs: the source branch, kernel, and release are fixed.
 
 Only maintainers with write access can start a build. Fork the repository to run your own builds.
 

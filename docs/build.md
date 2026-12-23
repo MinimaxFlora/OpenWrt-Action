@@ -2,9 +2,14 @@
 
 ## Trigger
 
-Builds are manual only and take no inputs. In GitHub, open **Actions →
-Build OpenWrt x86_64 → Run workflow** and start the run. Pushing code
-never compiles firmware; it only runs QC.
+Builds are manual only and take no inputs. Run **Actions → Build
+toolchain x86_64** once first: it compiles only the toolchain and
+publishes the fixed `toolchain-x86_64` release. Then run **Actions →
+Build OpenWrt x86_64**, which downloads and restores that prebuilt
+toolchain instead of compiling it again, and fails fast with a clear
+message if the toolchain release is missing. Rerun the toolchain
+workflow only when the source toolchain, gcc version, or config
+changes. Pushing code never compiles firmware; it only runs QC.
 
 Every build clones the `kernel-7.4` branch of `zerowrt/zerowrt`
 with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
@@ -24,11 +29,14 @@ instead of cancelling each other.
 4. Clones the source and records `SOURCE_SHA`.
 5. Restores `openwrt/.ccache` and `openwrt/dl` from cache.
 6. Updates and installs all feeds.
-7. Prepares and asserts the config (`scripts/prepare-config.sh`).
-8. Downloads package sources and deletes truncated files under `dl/`.
-9. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure
+7. Downloads the `toolchain-x86_64` release and restores it
+   (`scripts/toolchain-restore.sh`, touching `staging_dir`/`tmp`
+   timestamps so make skips rebuilding it).
+8. Prepares and asserts the config (`scripts/prepare-config.sh`).
+9. Downloads package sources and deletes truncated files under `dl/`.
+10. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure
    so the real error is visible in the log.
-10. Organizes firmware into `upload/`, uploads the artifact, deletes the
+11. Organizes firmware into `upload/`, uploads the artifact, deletes the
     previous `x86_64` release, and publishes the new `x86_64` release.
 
 ## Local verification

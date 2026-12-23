@@ -36,9 +36,10 @@
 
 ## 빌드 방법
 
-1. [Actions 탭](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)을 열고 **Build OpenWrt x86_64**를 선택합니다.
-2. **Run workflow**를 클릭합니다.
-3. 실행이 끝날 때까지 기다린 뒤 아티팩트나 `x86_64` 릴리스 자산을 다운로드합니다. 입력은 없습니다. 소스 브랜치, 커널, 릴리스가 고정되어 있습니다.
+1. 먼저 Actions 탭에서 **Build toolchain x86_64**를 한 번 실행해 미리 빌드된 `toolchain-x86_64` 릴리스를 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다.
+2. [Actions 탭](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)을 열고 **Build OpenWrt x86_64**를 선택합니다.
+3. **Run workflow**를 클릭합니다.
+4. 실행이 끝날 때까지 기다린 뒤 아티팩트나 `x86_64` 릴리스 자산을 다운로드합니다. 입력은 없습니다. 소스 브랜치, 커널, 릴리스가 고정되어 있습니다.
 
 쓰기 권한이 있는 유지 관리자만 빌드를 시작할 수 있습니다. 직접 빌드하려면 이 저장소를 포크하세요.
 
