@@ -32,7 +32,7 @@ fi
 
 echo "cleanup: keep_releases=$keep_releases keep_run_days=$keep_run_days dry_run=$dry_run"
 
-# The fixed x86_64 and toolchain releases are never pruned.
+# The fixed x86_64 and per-kernel kmod releases are never pruned.
 release_tags="$(
     gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
         --json tagName,createdAt |
@@ -40,7 +40,7 @@ release_tags="$(
 import json, os, sys
 releases = json.load(sys.stdin)
 releases.sort(key=lambda r: r["createdAt"], reverse=True)
-others = [r for r in releases if r["tagName"] not in ("x86_64", "toolchain-x86_64")]
+others = [r for r in releases if r["tagName"] != "x86_64" and not r["tagName"].startswith("kmod-")]
 for release in others[int(os.environ["KEEP_RELEASES"]):]:
     print(release["tagName"])
 '

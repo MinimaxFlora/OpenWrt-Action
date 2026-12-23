@@ -7,7 +7,7 @@
 
 ## What this is
 
-A build pipeline only: four workflows, eight shell scripts, one diffconfig,
+A build pipeline only: six workflows, eleven shell scripts, one diffconfig,
 five READMEs, and these docs. There is no OpenWrt source in this repository;
 the build clones `https://github.com/zerowrt/zerowrt.git` at run time.
 The x86 target defaults to kernel 6.18 and offers 7.4 as
@@ -18,7 +18,7 @@ The x86 target defaults to kernel 6.18 and offers 7.4 as
 
 `free-disk` → checkout → `install-llvm` → `install-dependencies.sh` → clone
 source → cache restore → feeds → `clone-extra-packages.sh` →
-toolchain restore → `prepare-config.sh` → config assertions →
+GHCR cache restore → overlay → `prepare-config.sh` → config assertions →
 `make download` → compile → `organize-firmware.sh` → artifact upload →
 `release-notes.sh` → replace the `x86_64` release. Details in
 [`architecture.md`](architecture.md).
@@ -30,7 +30,9 @@ toolchain restore → `prepare-config.sh` → config assertions →
 | `.github/workflows/build.yml` | Manual firmware build (`workflow_dispatch` only). |
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
 | `.github/workflows/cleanup.yml` | Manual retention cleanup, dry-run by default. |
-| `.github/workflows/toolchain.yml` | Manual toolchain prebuild into the `toolchain-x86_64` release. |
+| `.github/workflows/toolchain.yml` | Manual tools/toolchain prebuild into the GHCR cache image. |
+| `.github/workflows/kmod.yml` | Manual signed kmod feed build, release, and Pages publish. |
+| `.github/workflows/pages.yml` | Deploy the `kmod` branch to GitHub Pages. |
 | `config/x86_64.config` | Single diffconfig source for the firmware. |
 | `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
 | `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
@@ -38,8 +40,13 @@ toolchain restore → `prepare-config.sh` → config assertions →
 | `scripts/release-notes.sh` | Generate traceable release notes. |
 | `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
 | `scripts/clone-extra-packages.sh` | Clone the Argon theme into `openwrt/package/`. |
-| `scripts/toolchain-pack.sh` | Pack build_dir/dl/staging_dir/tmp for the toolchain release. |
-| `scripts/toolchain-restore.sh` | Restore the prebuilt toolchain so make skips it. |
+| `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
+| `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
+| `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
+| `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder. |
+| `scripts/kmod-sign.sh` | Sign kmod apk files and the packages.adb index. |
+| `files/` | Firmware overlay: kmod feed key and first-boot repository. |
+| `.github/pages/` | Directory-listing assets for the kmod feed site. |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
 | `assets/banner.jpg` | Single shared banner for all five READMEs. |
 

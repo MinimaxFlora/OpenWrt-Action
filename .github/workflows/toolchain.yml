@@ -1,4 +1,4 @@
-# Prebuilds the toolchain once so firmware builds skip the slowest phase.
+# Prebuilds tools and toolchain into a GHCR cache so builds skip the slowest phase.
 name: Build toolchain x86_64
 
 on:
@@ -6,11 +6,13 @@ on:
 
 env:
   SOURCE_REF: kernel-7.4
+  CACHE_IMAGE: ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest
 
 permissions:
-  contents: write
+  contents: read
+  packages: write
 
-# Queues with firmware builds because both replace fixed-tag releases.
+# Queues with firmware builds because they share the GHCR cache image.
 concurrency:
   group: build-x86_64
   cancel-in-progress: false
@@ -99,7 +101,18 @@ jobs:
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
 
-      # No dl/ccache cache here: a warm dl/ bloats the asset past the 2 GB release limit.
+      - name: Set up docker data root
+        run: bash scripts/docker-setup.sh "$GITHUB_WORKSPACE/docker-data"
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Restoring the old cache makes an unchanged toolchain a near no-op.
+      - name: Restore GHCR cache
+        run: bash scripts/cache-restore.sh openwrt "$CACHE_IMAGE" --optional
+
       - name: Update and install feeds
         working-directory: openwrt
         run: |
@@ -118,29 +131,17 @@ jobs:
           grep -qx "CONFIG_TARGET_x86_64=y" openwrt/.config
           grep -qx "CONFIG_LINUX_7_4=y" openwrt/.config
 
-      # Toolchain only; packages and kernel are left to the firmware build.
-      - name: Compile toolchain
+      # Tools plus toolchain; packages and kernel stay with the firmware build.
+      - name: Compile tools and toolchain
         working-directory: openwrt
         run: |
           umask 022
-          make -j"$(nproc)" toolchain/compile || make -j1 V=s toolchain/compile
+          touch "$GITHUB_WORKSPACE/base_compilation_marker"
+          make -j"$(nproc)" tools/compile toolchain/compile ||
+            make -j1 V=s tools/compile toolchain/compile
 
-      - name: Pack toolchain
-        run: bash scripts/toolchain-pack.sh openwrt toolchain-x86_64.tar.zst
-
-      # The fixed tag is replaced so stale toolchains never accumulate.
-      - name: Remove previous toolchain release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release delete toolchain-x86_64 --yes --cleanup-tag || true
-
-      - name: Publish toolchain release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: toolchain-x86_64
-          name: toolchain-x86_64
-          body: |
-            Prebuilt x86_64 toolchain for the kernel-7.4 firmware build.
-            Source commit: ${{ env.SOURCE_SHA }}
-            Rebuild this when the source toolchain, gcc, or config changes.
-          files: toolchain-x86_64.tar.zst
+      # GHCR layers have no 2 GB asset limit, unlike release files.
+      - name: Save GHCR cache
+        run: |
+          bash scripts/cache-save.sh openwrt "$CACHE_IMAGE" \
+            "$GITHUB_WORKSPACE/base_compilation_marker"

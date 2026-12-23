@@ -158,7 +158,7 @@ check "config BPF section is one line" contains config/x86_64.config "### BPF ##
 check "build workflow has no inputs" not_contains .github/workflows/build.yml "inputs."
 check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "softprops/action-gh-release@v3"
 check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
-check "cleanup never prunes fixed releases" contains scripts/cleanup.sh '"toolchain-x86_64"'
+check "cleanup never prunes kmod releases" contains scripts/cleanup.sh 'startswith("kmod-")'
 
 readmes=(README.md README_zh.md README_zh_TW.md README_ja.md README_ko.md)
 languages=("简体中文" "繁體中文" "English" "日本語" "한국어")
@@ -357,19 +357,28 @@ no_foreign_branding() {
 }
 check "no foreign project branding remains" no_foreign_branding
 
-toolchain_pack_restore() {
-    local src="$tmp_dir/tc-src"
-    local dst="$tmp_dir/tc-dst"
-    mkdir -p "$src/build_dir" "$src/staging_dir/toolchain/bin" "$src/dl" "$src/tmp" "$dst"
-    echo gcc >"$src/staging_dir/toolchain/bin/gcc"
-    echo stamp >"$src/build_dir/stamp"
-    bash scripts/toolchain-pack.sh "$src" "$tmp_dir/toolchain.tar.zst" >/dev/null || return 1
-    bash scripts/toolchain-restore.sh "$dst" "$tmp_dir/toolchain.tar.zst" >/dev/null || return 1
-    grep -qx gcc "$dst/staging_dir/toolchain/bin/gcc" &&
-        grep -qx stamp "$dst/build_dir/stamp" &&
-        ! bash scripts/toolchain-restore.sh "$dst" "$tmp_dir/missing.tar.zst" >/dev/null 2>&1
+kmod_collect_fixture() {
+    local src="$tmp_dir/kmod-src"
+    local out="$tmp_dir/kmod-feed"
+    local bin="$src/bin/targets/x86/64"
+    mkdir -p "$bin/packages"
+    printf 'kernel - 7.4~e280e3a6bd67c0301e839f6972c44dc1-r1\n' >"$bin/fw.manifest"
+    echo apk >"$bin/packages/kmod-foo-7.4.apk"
+    echo stale >"$bin/packages/Packages"
+    GITHUB_ENV="$tmp_dir/kmod-env" \
+        bash scripts/kmod-collect.sh "$src" "$out" >/dev/null || return 1
+    grep -qx "KMOD_VERSION=7.4~e280e3a6bd67c0301e839f6972c44dc1-r1" \
+        "$tmp_dir/kmod-env" || return 1
+    test -f "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/kmod-foo-7.4.apk" || return 1
+    ! test -e "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/Packages"
 }
-check "toolchain pack and restore round-trip" toolchain_pack_restore
+check "kmod-collect names folder by kernel vermagic" kmod_collect_fixture
+
+check "build restores GHCR cache" contains .github/workflows/build.yml "cache-restore.sh"
+check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cache-save.sh"
+check "kmod workflow signs with secret" contains .github/workflows/kmod.yml "secrets.APK_PRIVATE_KEY"
+check "kmod pages domain is fixed" contains .github/workflows/kmod.yml "kmod.tatalvpai.vip"
+check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-kmod-feed "kmod.tatalvpai.vip"
 
 echo
 echo "$pass passed, $fail failed"

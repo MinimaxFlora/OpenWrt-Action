@@ -9,10 +9,18 @@ this repository; this file only pins the hard rules.
   `schedule` triggers to `.github/workflows/build.yml`, and never trigger a
   build without the maintainer explicitly asking for one. Pushing code must
   not compile firmware; only the QC workflow runs on push.
-- The toolchain is prebuilt by the manual `toolchain.yml` workflow into
-  the fixed `toolchain-x86_64` release; `build.yml` restores it and
-  fails fast if it is missing. Cleanup never deletes either fixed
-  release. Rerun the toolchain workflow when toolchain/gcc/config change.
+- Tools and toolchain are prebuilt by the manual `toolchain.yml`
+  workflow into the GHCR image
+  `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (zstd chunks
+  as image layers, adapted from smallprogram/OpenWrtAction); `build.yml`
+  and `kmod.yml` restore it and fail fast if it is missing. Rerun the
+  toolchain workflow when toolchain/gcc/config change.
+- The manual `kmod.yml` workflow publishes signed kernel modules per
+  exact kernel version (`7.4~<vermagic>-r1` folders) to a `kmod-<version>`
+  release and the accumulating `kmod` Pages branch
+  (kmod.tatalvpai.vip); old kernel folders are never deleted, and
+  cleanup never prunes `x86_64` or `kmod-*` releases. Signing uses the
+  `APK_PRIVATE_KEY` secret; the public key is `.github/keys/key-build.pem`.
 - The build takes no inputs: it always clones the `kernel-7.4` branch of
   zerowrt/zerowrt and always publishes the `x86_64` release (tag and
   name), replacing the previous one. `config/x86_64.config` is the single
@@ -27,7 +35,7 @@ this repository; this file only pins the hard rules.
   break the ubuntu-26.04 runner; dependencies live in
   `scripts/install-dependencies.sh`.
 - Third-party packages (Argon theme, which bundles its config page)
-  stay out of the zerowrt feeds; both workflows clone it into `openwrt/package/`
+  stay out of the zerowrt feeds; all build workflows clone it into `openwrt/package/`
   via `scripts/clone-extra-packages.sh` after feeds install.
 - Comments are English only, one concise line explaining why, not what.
   Preserve copyright, license, and security headers.

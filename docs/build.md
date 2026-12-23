@@ -3,16 +3,28 @@
 ## Trigger
 
 Builds are manual only and take no inputs. Run **Actions → Build
-toolchain x86_64** once first: it compiles only the toolchain and
-publishes the fixed `toolchain-x86_64` release. Then run **Actions →
-Build OpenWrt x86_64**, which downloads and restores that prebuilt
-toolchain instead of compiling it again, and fails fast with a clear
-message if the toolchain release is missing. Rerun the toolchain
-workflow only when the source toolchain, gcc version, or config
-changes. Pushing code never compiles firmware; it only runs QC. The
-toolchain workflow deliberately restores no dl/ccache cache: its packed
-`dl/` must contain only toolchain sources, or the asset exceeds the
-2 GB GitHub release limit.
+toolchain x86_64** once first: it compiles tools and the toolchain
+and pushes them as zstd chunks in GHCR image layers
+(`ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest`, adapted from
+smallprogram/OpenWrtAction; GHCR has no 2 GB release-asset limit).
+Then run **Actions → Build OpenWrt x86_64**, which pulls and restores
+that cache instead of compiling the toolchain again, and fails fast
+with a clear message if the cache image is missing. Rerun the
+toolchain workflow only when the source toolchain, gcc version, or
+config changes; stamp detection skips the re-upload when nothing
+changed, and `dl/` timestamps are backdated so make does not rebuild
+over fresh tarballs. Pushing code never compiles firmware; it only
+runs QC.
+
+**Actions → Build kmod x86_64** compiles the same tree, collects
+`bin/targets/x86/64/packages`, signs the apk index with the
+`APK_PRIVATE_KEY` secret, uploads `x86_64-<kernel-version>.tar.gz` to
+the `kmod-<kernel-version>` release, and publishes the folder to the
+accumulating `kmod` Pages branch at https://kmod.tatalvpai.vip/.
+Folders are named by the exact kernel package version
+(`7.4~<vermagic>-r1`); kmod packages only install on a kernel with the
+identical vermagic hash. The firmware overlay (`files/`) presets the
+public key and a first-boot script that writes the matching feed URL.
 
 Every build clones the `kernel-7.4` branch of `zerowrt/zerowrt`
 with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
@@ -34,9 +46,10 @@ instead of cancelling each other.
 6. Updates and installs all feeds, then clones third-party packages
    that stay out of the zerowrt feeds (Argon theme, which bundles its config page)
    into `openwrt/package/` with `scripts/clone-extra-packages.sh`.
-7. Downloads the `toolchain-x86_64` release and restores it
-   (`scripts/toolchain-restore.sh`, touching `staging_dir`/`tmp`
-   timestamps so make skips rebuilding it).
+7. Pulls the GHCR cache image and restores `build_dir`/`staging_dir`/`dl`
+   (`scripts/cache-restore.sh`, touching `staging_dir`/`tmp` timestamps
+   so make skips rebuilding the toolchain), then installs the `files/`
+   overlay.
 8. Prepares and asserts the config (`scripts/prepare-config.sh`).
 9. Downloads package sources and deletes truncated files under `dl/`.
 10. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure

@@ -1,0 +1,225 @@
+# Builds and signs the kmod feed for the exact kernel vermagic.
+name: Build kmod x86_64
+
+on:
+  workflow_dispatch:
+
+env:
+  SOURCE_REF: kernel-7.4
+  CACHE_IMAGE: ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest
+
+permissions:
+  contents: write
+  packages: read
+
+# Builds queue instead of cancelling a nearly finished compile.
+concurrency:
+  group: build-x86_64
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build x86_64 kmod feed
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    steps:
+      # Adapted from sbwml/actions free-disk (MIT, Copyright (c) 2024 Bard); inlined because it must run before checkout.
+      - name: Free disk space
+        env:
+          BUILD_MOUNT_PATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          free -h
+          df -Th / /mnt
+          sudo mkdir -p "$BUILD_MOUNT_PATH"
+          sudo find /opt -mindepth 1 -maxdepth 1 ! -name "*runner*" -exec rm -rf {} \;
+          sudo rm -rf /usr/local/lib/android \
+            /usr/lib/google-cloud-sdk \
+            /usr/lib/jvm \
+            /usr/lib/{clang-16,clang-17,llvm-16,llvm-17} \
+            /usr/local/aws* \
+            /usr/local/julia* \
+            /usr/local/share/{chromium,powershell,vcpkg} \
+            /usr/share/dotnet \
+            /usr/share/swift
+          sudo swapoff -a
+          sudo rm -f /swapfile
+          echo "::group::Create SWAP"
+          sudo dd if=/dev/zero of=/mnt/swapfile bs=1G count=8
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          echo "::endgroup::"
+          root_dev="$(df / | awk 'NR==2 {print $1}')"
+          mnt_dev="$(df /mnt | awk 'NR==2 {print $1}')"
+          if [[ "$root_dev" != "$mnt_dev" ]]; then
+            echo "::group::Create Volume Group"
+            avail_gb() { df --output=avail -BG "$1" | tail -1 | tr -dc '0-9'; }
+            mnt_size=$(( $(avail_gb /mnt) - 8 ))
+            root_size=$(( $(avail_gb /) - 2 ))
+            sudo truncate -s "${mnt_size}G" /mnt/mnt.img
+            sudo truncate -s "${root_size}G" /root.img
+            sudo losetup /dev/loop6 /mnt/mnt.img
+            sudo losetup /dev/loop7 /root.img
+            sudo pvcreate /dev/loop6
+            sudo pvcreate /dev/loop7
+            sudo vgcreate github /dev/loop6 /dev/loop7
+            sudo lvcreate -n runner -l 100%FREE github
+            sudo mkfs.xfs /dev/mapper/github-runner
+            sudo mount /dev/mapper/github-runner "$BUILD_MOUNT_PATH"
+            echo "::endgroup::"
+          fi
+          sudo chown -R runner:runner "$BUILD_MOUNT_PATH"
+          sudo sysctl -w vm.drop_caches=3
+          free -h
+          df -Th
+
+      - name: Check out this repository
+        uses: actions/checkout@v7
+
+      # Adapted from sbwml/actions install-llvm (MIT, Copyright (c) 2024 Bard); after free-disk because that clears /opt.
+      - name: Install LLVM
+        run: |
+          set -euo pipefail
+          export PATH="/opt/clang/bin:$PATH"
+          echo "/opt/clang/bin" >> "$GITHUB_PATH"
+          sudo mkdir -p /opt/clang
+          wget -q https://github.com/sbwml/openwrt-llvm-toolchain/releases/download/23.0.1/clang-23.0.1-x86_64-unknown-linux-gnu.tar.xz
+          sudo tar --strip-components=1 -C /opt/clang -xf clang-*-x86_64-unknown-linux-gnu.tar.xz
+          rm -rf clang-*-x86_64-unknown-linux-gnu.tar.xz
+          clang --version
+
+      - name: Install build dependencies
+        run: bash scripts/install-dependencies.sh
+
+      - name: Clone OpenWrt source
+        id: source
+        run: |
+          git clone --depth 1 --branch "$SOURCE_REF" \
+            https://github.com/zerowrt/zerowrt.git openwrt
+          source_sha="$(git -C openwrt rev-parse HEAD)"
+          echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
+          echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
+
+      - name: Restore ccache and download cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            openwrt/.ccache
+            openwrt/dl
+          key: x86-64-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
+          restore-keys: |
+            x86-64-${{ env.SOURCE_REF }}-
+
+      - name: Update and install feeds
+        working-directory: openwrt
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Clone extra packages
+        run: bash scripts/clone-extra-packages.sh openwrt
+
+      - name: Set up docker data root
+        run: bash scripts/docker-setup.sh "$GITHUB_WORKSPACE/docker-data"
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Fails fast without a prebuilt toolchain instead of a silent full build.
+      - name: Restore GHCR cache
+        run: bash scripts/cache-restore.sh openwrt "$CACHE_IMAGE"
+
+
+      - name: Prepare config
+        run: bash scripts/prepare-config.sh openwrt
+
+      # A second assertion here keeps the gate visible in the run log.
+      - name: Verify config
+        run: |
+          grep -qx "CONFIG_TARGET_x86_64=y" openwrt/.config
+          grep -qx "CONFIG_LINUX_7_4=y" openwrt/.config
+
+      # Tiny files in dl are truncated downloads that would poison the build.
+      - name: Download sources
+        working-directory: openwrt
+        run: |
+          make download -j"$(nproc)"
+          find dl -type f -size -1024c -delete
+
+      # A restrictive umask makes rootfs dirs 0770 and breaks ubusd startup.
+      - name: Compile firmware and kmods
+        working-directory: openwrt
+        run: |
+          umask 022
+          make -j"$(nproc)" || make -j1 V=s
+
+      - name: Collect kmods
+        run: bash scripts/kmod-collect.sh openwrt kmod-feed
+
+      # The private key only ever lives in the runner temp dir.
+      - name: Sign kmod index
+        env:
+          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
+        run: |
+          if [ -z "${APK_PRIVATE_KEY:-}" ]; then
+            echo "::error::APK_PRIVATE_KEY secret is missing"
+            exit 1
+          fi
+          printf '%s\n' "$APK_PRIVATE_KEY" > "$RUNNER_TEMP/apk.pem"
+          chmod 600 "$RUNNER_TEMP/apk.pem"
+          bash scripts/kmod-sign.sh "kmod-feed/$KMOD_VERSION" \
+            "$GITHUB_WORKSPACE/openwrt/staging_dir/host/bin/apk" \
+            "$RUNNER_TEMP/apk.pem"
+          rm -f "$RUNNER_TEMP/apk.pem"
+
+      - name: Pack kmod archive
+        run: tar -zcf "x86_64-$KMOD_VERSION.tar.gz" -C kmod-feed "$KMOD_VERSION"
+
+      # The per-version tag is replaced so rebuilds never accumulate.
+      - name: Remove previous kmod release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "kmod-$KMOD_VERSION" --yes --cleanup-tag || true
+
+      - name: Publish kmod release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: kmod-${{ env.KMOD_VERSION }}
+          name: kmod-${{ env.KMOD_VERSION }}
+          body: |
+            Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
+            Source commit: ${{ env.SOURCE_SHA }}
+            Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb
+          files: x86_64-${{ env.KMOD_VERSION }}.tar.gz
+
+      # Old kernel folders stay: routers on older firmware still need them.
+      - name: Publish kmod feed to Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          site="$GITHUB_WORKSPACE/kmod-site"
+          if git clone -q --depth 1 --branch kmod \
+              "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+              "$site" 2>/dev/null; then
+            echo "cloned existing kmod branch"
+          else
+            mkdir -p "$site"
+            git -C "$site" init -q -b kmod
+          fi
+          rm -rf "${site:?}/${KMOD_VERSION:?}"
+          cp -a "kmod-feed/$KMOD_VERSION" "$site/"
+          cp .github/keys/key-build.pem "$site/"
+          cp .github/pages/favicon.ico "$site/"
+          printf 'kmod.tatalvpai.vip\n' > "$site/CNAME"
+          : > "$site/.nojekyll"
+          python3 .github/pages/make_index.py "$site"
+          cd "$site"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "kmod: $KMOD_VERSION" || echo "feed unchanged"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kmod

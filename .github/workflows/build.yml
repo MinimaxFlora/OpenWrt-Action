@@ -6,9 +6,11 @@ on:
 
 env:
   SOURCE_REF: kernel-7.4
+  CACHE_IMAGE: ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest
 
 permissions:
   contents: write
+  packages: read
 
 # Builds queue instead of cancelling a nearly finished compile.
 concurrency:
@@ -118,18 +120,21 @@ jobs:
       - name: Clone extra packages
         run: bash scripts/clone-extra-packages.sh openwrt
 
-      # Fails fast without a prebuilt toolchain instead of a silent full build.
-      - name: Restore prebuilt toolchain
+      - name: Set up docker data root
+        run: bash scripts/docker-setup.sh "$GITHUB_WORKSPACE/docker-data"
+
+      - name: Log in to GHCR
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release download toolchain-x86_64 \
-              --pattern 'toolchain-x86_64.tar.zst' --output toolchain.tar.zst; then
-            echo "::error::No toolchain-x86_64 release. Run the Build toolchain x86_64 workflow first."
-            exit 1
-          fi
-          bash scripts/toolchain-restore.sh openwrt toolchain.tar.zst
-          rm -f toolchain.tar.zst
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Fails fast without a prebuilt toolchain instead of a silent full build.
+      - name: Restore GHCR cache
+        run: bash scripts/cache-restore.sh openwrt "$CACHE_IMAGE"
+
+      # The overlay presets the kmod feed key and first-boot repository.
+      - name: Install firmware overlay
+        run: cp -a files/. openwrt/files/
 
       - name: Prepare config
         run: bash scripts/prepare-config.sh openwrt
