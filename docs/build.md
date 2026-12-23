@@ -28,7 +28,9 @@ instead of cancelling each other.
 3. Installs build dependencies with `scripts/install-dependencies.sh`.
 4. Clones the source and records `SOURCE_SHA`.
 5. Restores `openwrt/.ccache` and `openwrt/dl` from cache.
-6. Updates and installs all feeds.
+6. Updates and installs all feeds, then clones third-party packages
+   that stay out of the zerowrt feeds (Argon theme and argon-config)
+   into `openwrt/package/` with `scripts/clone-extra-packages.sh`.
 7. Downloads the `toolchain-x86_64` release and restores it
    (`scripts/toolchain-restore.sh`, touching `staging_dir`/`tmp`
    timestamps so make skips rebuilding it).

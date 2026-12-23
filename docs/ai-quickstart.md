@@ -17,7 +17,8 @@ The x86 target defaults to kernel 6.18 and offers 7.4 as
 ## Build chain
 
 `free-disk` → checkout → `install-llvm` → `install-dependencies.sh` → clone
-source → cache restore → feeds → `prepare-config.sh` → config assertions →
+source → cache restore → feeds → `clone-extra-packages.sh` →
+`prepare-config.sh` → config assertions →
 `make download` → compile → `organize-firmware.sh` → artifact upload →
 `release-notes.sh` → replace the `x86_64` release. Details in
 [`architecture.md`](architecture.md).
