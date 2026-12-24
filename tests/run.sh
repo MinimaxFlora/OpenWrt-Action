@@ -378,7 +378,7 @@ check "build restores GHCR cache" contains .github/workflows/build.yml "cache-re
 check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cache-save.sh"
 check "kmod workflow signs with secret" contains .github/workflows/kmod.yml "secrets.APK_PRIVATE_KEY"
 check "kmod pages domain is fixed" contains .github/workflows/kmod.yml "kmod.tatalvpai.vip"
-check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-kmod-feed "kmod.tatalvpai.vip"
+check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip"
 
 echo
 echo "$pass passed, $fail failed"

@@ -1,9 +1,0 @@
-#!/bin/sh
-# The kmod folder name is the exact kernel version, so read it from the apk db.
-kernel_version="$(awk '/^P:kernel$/{f=1} f&&/^V:/{print substr($0,3); exit}' /lib/apk/db/installed)"
-if [ -n "$kernel_version" ]; then
-    mkdir -p /etc/apk/repositories.d
-    echo "https://kmod.tatalvpai.vip/${kernel_version}/packages.adb" \
-        >/etc/apk/repositories.d/kmod.list
-fi
-exit 0

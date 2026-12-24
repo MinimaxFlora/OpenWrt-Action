@@ -44,7 +44,7 @@ instead of cancelling each other.
 4. Clones the source and records `SOURCE_SHA`.
 5. Restores `openwrt/.ccache` and `openwrt/dl` from cache.
 6. Updates and installs all feeds, then clones third-party packages
-   that stay out of the zerowrt feeds (Argon theme, which bundles its config page)
+   that stay out of the zerowrt feeds (Nikki; Argon now lives in the zerowrt luci feed)
    into `openwrt/package/` with `scripts/clone-extra-packages.sh`.
 7. Pulls the GHCR cache image and restores `build_dir`/`staging_dir`/`dl`
    (`scripts/cache-restore.sh`, touching `staging_dir`/`tmp` timestamps

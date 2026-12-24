@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Argon stays out of the zerowrt feeds; the theme now bundles its config page.
+# Nikki stays out of the zerowrt feeds, so clone it at build time.
 set -euo pipefail
 
 openwrt_dir="${1:-openwrt}"
 
-git clone --depth 1 --branch master \
-    https://github.com/jerrykuku/luci-theme-argon.git \
-    "$openwrt_dir/package/luci-theme-argon"
+git clone --depth 1 --branch main \
+    https://github.com/nikkinikki-org/OpenWrt-nikki.git \
+    "$openwrt_dir/package/nikki"

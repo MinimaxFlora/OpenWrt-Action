@@ -39,13 +39,13 @@ GHCR cache restore → overlay → `prepare-config.sh` → config assertions →
 | `scripts/organize-firmware.sh` | Prefix artifacts, regenerate `sha256sums`. |
 | `scripts/release-notes.sh` | Generate traceable release notes. |
 | `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
-| `scripts/clone-extra-packages.sh` | Clone the Argon theme into `openwrt/package/`. |
+| `scripts/clone-extra-packages.sh` | Clone Nikki into `openwrt/package/nikki`. |
 | `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
 | `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
 | `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder. |
 | `scripts/kmod-sign.sh` | Sign kmod apk files and the packages.adb index. |
-| `files/` | Firmware overlay: kmod feed key and first-boot repository. |
+| `files/` | Firmware overlay: feed signing key and 99-custom.sh first-boot defaults. |
 | `.github/pages/` | Directory-listing assets for the kmod feed site. |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
 | `assets/banner.jpg` | Single shared banner for all five READMEs. |

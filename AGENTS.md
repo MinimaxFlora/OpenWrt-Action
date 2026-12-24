@@ -34,8 +34,8 @@ this repository; this file only pins the hard rules.
   The upstream openwrt-build-setup action hardcodes noble apt sources that
   break the ubuntu-26.04 runner; dependencies live in
   `scripts/install-dependencies.sh`.
-- Third-party packages (Argon theme, which bundles its config page)
-  stay out of the zerowrt feeds; all build workflows clone it into `openwrt/package/`
+- Third-party packages (Nikki) stay out of the zerowrt feeds;
+  all build workflows clone it into `openwrt/package/nikki`
   via `scripts/clone-extra-packages.sh` after feeds install.
 - Comments are English only, one concise line explaining why, not what.
   Preserve copyright, license, and security headers.
