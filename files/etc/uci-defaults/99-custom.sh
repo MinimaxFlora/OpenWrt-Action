@@ -1,9 +1,7 @@
 #!/bin/sh
 # First-boot defaults adapted from sbwml/default-settings; runs once.
 
-# apk mirror
 distfeeds=/etc/apk/repositories.d/distfeeds.list
-sed -i 's,downloads.openwrt.org,mirror.sjtu.edu.cn/openwrt,g' "$distfeeds"
 
 # kmod feed: the folder name is the exact kernel version.
 sed -i '/targets/d' "$distfeeds"

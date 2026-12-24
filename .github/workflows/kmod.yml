@@ -159,7 +159,8 @@ jobs:
       - name: Collect kmods
         run: bash scripts/kmod-collect.sh openwrt kmod-feed
 
-      # The private key only ever lives in the runner temp dir.
+      # sbwml layout: key pair extracted into the openwrt tree, then
+      # scripts/kmod-sign signs the index; apk key only, no opkg key.
       - name: Sign kmod index
         env:
           APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
@@ -168,12 +169,15 @@ jobs:
             echo "::error::APK_PRIVATE_KEY secret is missing"
             exit 1
           fi
-          printf '%s\n' "$APK_PRIVATE_KEY" > "$RUNNER_TEMP/apk.pem"
-          chmod 600 "$RUNNER_TEMP/apk.pem"
-          bash scripts/kmod-sign.sh "kmod-feed/$KMOD_VERSION" \
-            "$GITHUB_WORKSPACE/openwrt/staging_dir/host/bin/apk" \
-            "$RUNNER_TEMP/apk.pem"
-          rm -f "$RUNNER_TEMP/apk.pem"
+          printf '%s\n' "$APK_PRIVATE_KEY" > openwrt/private-key.pem
+          chmod 600 openwrt/private-key.pem
+          cp .github/keys/key-build.pem openwrt/public-key.pem
+          # A mismatched secret would sign an index routers cannot verify.
+          openssl pkey -in openwrt/private-key.pem -pubout -out "$RUNNER_TEMP/pub.pem"
+          cmp "$RUNNER_TEMP/pub.pem" openwrt/public-key.pem
+          cd openwrt
+          bash ../scripts/kmod-sign "$GITHUB_WORKSPACE/kmod-feed/$KMOD_VERSION"
+          rm -f private-key.pem public-key.pem
 
       - name: Pack kmod archive
         run: tar -zcf "x86_64-$KMOD_VERSION.tar.gz" -C kmod-feed "$KMOD_VERSION"

@@ -44,7 +44,7 @@ GHCR cache restore → overlay → `prepare-config.sh` → config assertions →
 | `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
 | `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder. |
-| `scripts/kmod-sign.sh` | Sign kmod apk files and the packages.adb index. |
+| `scripts/kmod-sign` | Sign kmod apk files and the packages.adb index. |
 | `files/` | Firmware overlay: feed signing key and 99-custom.sh first-boot defaults. |
 | `.github/pages/` | Directory-listing assets for the kmod feed site. |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
