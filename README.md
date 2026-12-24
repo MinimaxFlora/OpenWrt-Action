@@ -31,7 +31,7 @@
 - Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64 on an `ubuntu-26.04` runner with the 7.4 testing kernel. No inputs to set.
 - One diffconfig (`config/x86_64.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - ccache and download caches keyed by source commit and config hash, with a prefix fallback.
-- Every build publishes the `x86_64` release (tag and name), replacing the previous one, with prefixed firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
+- Every build publishes the `x86_64` release (tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
 - A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64` release.
 
 ## How to build
@@ -51,7 +51,7 @@ The fixed switches `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_
 
 ## Artifacts and releases
 
-Each build uploads an artifact named `openwrt-x86-64-<date>-kernel-<version>` (kept for 14 days) and publishes the release tagged and named `x86_64`, deleting the previous release and tag first so assets never accumulate. Dates use Asia/Shanghai time. Files inside carry the same prefix, for example `openwrt-x86-64-2026.12.22-1030-kernel-7.4-openwrt-x86-64-generic-squashfs-combined-efi.img.gz`.
+Each build uploads an artifact named `zerowrt-x86-64-generic` (kept for 14 days) and publishes the release tagged and named `x86_64`, deleting the previous release and tag first so assets never accumulate. Files keep their default build names, for example `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`.
 
 Verify downloads before flashing:
 

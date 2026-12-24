@@ -238,25 +238,27 @@ organize_fixture() {
     local out="$tmp_dir/upload"
     local bin="$src/bin/targets/x86/64"
     mkdir -p "$bin"
-    echo "efi-image" >"$bin/openwrt-x86-64-generic-squashfs-combined-efi.img.gz"
-    echo "bios-image" >"$bin/openwrt-x86-64-generic-squashfs-combined.img.gz"
-    echo "kernel" >"$bin/openwrt-x86-64-generic-kernel.bin"
-    printf 'kernel - 7.4.0~abc1234-r1\nluci - 1.0\n' >"$bin/openwrt-x86-64-generic.manifest"
+    echo "efi-image" >"$bin/zerowrt-x86-64-generic-squashfs-combined-efi.img.gz"
+    echo "bios-image" >"$bin/zerowrt-x86-64-generic-squashfs-combined.img.gz"
+    echo "kernel" >"$bin/zerowrt-x86-64-generic-kernel.bin"
+    printf 'kernel - 7.4.0~abc1234-r1\nluci - 1.0\n' >"$bin/zerowrt-x86-64-generic.manifest"
     echo "stale" >"$bin/sha256sums"
     echo "buildinfo" >"$bin/config.buildinfo"
     echo "CONFIG_TARGET_x86_64=y" >"$src/.config"
     GITHUB_ENV="$tmp_dir/github-env" \
         bash scripts/organize-firmware.sh "$src" "$out" >/dev/null || return 1
     grep -qx "KERNEL_VERSION=7.4" "$tmp_dir/github-env" || return 1
-    compgen -G "$out/openwrt-x86-64-*-kernel-7.4-*combined-efi.img.gz" >/dev/null || return 1
-    compgen -G "$out/openwrt-x86-64-*-kernel-7.4.config" >/dev/null || return 1
-    compgen -G "$out/openwrt-x86-64-*-kernel-7.4-*manifest" >/dev/null || return 1
+    [[ -f "$out/zerowrt-x86-64-generic-squashfs-combined-efi.img.gz" ]] || return 1
+    [[ -f "$out/zerowrt-x86-64-generic.config" ]] || return 1
+    [[ -f "$out/zerowrt-x86-64-generic.manifest" ]] || return 1
+    [[ -f "$out/sha256sums" ]] || return 1
+    ! compgen -G "$out/openwrt-x86-64-*" >/dev/null || return 1
     (
         cd "$out" || exit 1
         sha256sum -c --quiet -- *sha256sums
     )
 }
-check "organize-firmware prefixes files and sums verify" organize_fixture
+check "organize-firmware keeps default names and sums verify" organize_fixture
 
 organize_missing_image_fails() {
     local src="$tmp_dir/fw-empty"

@@ -31,7 +31,7 @@
 - 在 `ubuntu-26.04` 執行器上編譯 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64 韌體，啟用 7.4 測試核心，無需設定任何輸入參數。
 - 唯一設定來源是 `config/x86_64.config` 一份 diffconfig，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 與 `CONFIG_ALL_NONSHARED=y`。
 - ccache 與下載快取依原始碼提交與設定雜湊精確比對，並帶前綴回退。
-- 每次編譯都發布標籤與名稱均為 `x86_64` 的版本並取代舊版本，附帶前綴的韌體映像、清單檔案、展開後的 `.config`，以及下載後可直接驗證的 `sha256sums`。
+- 每次編譯都發布標籤與名稱均為 `x86_64` 的版本並取代舊版本，附帶預設命名的韌體映像、清單檔案、展開後的 `.config`，以及下載後可直接驗證的 `sha256sums`。
 - 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，預設先演練不真刪，且永不刪除 `x86_64` 版本。
 
 ## 如何編譯
@@ -51,7 +51,7 @@
 
 ## 產物與版本
 
-每次編譯都會上傳名為 `openwrt-x86-64-<日期>-kernel-<版本>` 的建置產物（保留 14 天），並發布標籤與名稱均為 `x86_64` 的版本；發布前先刪除舊版本與舊標籤，附件不會累積。日期使用 Asia/Shanghai 時區。檔案內部也帶相同前綴，例如 `openwrt-x86-64-2026.12.22-1030-kernel-7.4-openwrt-x86-64-generic-squashfs-combined-efi.img.gz`。
+每次編譯都會上傳名為 `zerowrt-x86-64-generic` 的建置產物（保留 14 天），並發布標籤與名稱均為 `x86_64` 的版本；發布前先刪除舊版本與舊標籤，附件不會累積。檔案保持預設編譯名稱，例如 `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
 
 刷機前先驗證下載檔案：
 

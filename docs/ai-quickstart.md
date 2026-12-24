@@ -37,7 +37,7 @@ the `x86_64` release. Details in
 | `config/x86_64.config` | Single diffconfig source for the firmware. |
 | `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
 | `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
-| `scripts/organize-firmware.sh` | Prefix artifacts, regenerate `sha256sums`. |
+| `scripts/organize-firmware.sh` | Collect default-named artifacts, regenerate `sha256sums`. |
 | `scripts/release-notes.sh` | Generate traceable release notes. |
 | `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
 | `scripts/clone-extra-packages.sh` | Clone Nikki into `openwrt/package/nikki`. |

@@ -30,25 +30,27 @@ if [[ -z "$kernel_version" ]]; then
     exit 1
 fi
 
-# Shanghai time matches the maintainer timezone used in release names.
+# Shanghai time matches the maintainer timezone used in release notes.
 firmware_date="$(TZ=Asia/Shanghai date +%Y.%m.%d-%H%M)"
-prefix="openwrt-x86-64-${firmware_date}-kernel-${kernel_version}-"
+# Default build names stay untouched so assets match upstream conventions.
+manifest_name="$(basename "${manifests[0]}")"
+config_name="${manifest_name%.manifest}.config"
 
 mkdir -p "$output_dir"
 
 for pattern in "*combined*.img.gz" "*kernel.bin" "*.manifest" "config.buildinfo"; do
     for file in "$bin_dir"/$pattern; do
         [[ -e "$file" ]] || continue
-        cp "$file" "$output_dir/${prefix}$(basename "$file")"
+        cp "$file" "$output_dir/$(basename "$file")"
     done
 done
 
 # The final expanded config makes any release reproducible and auditable.
 if [[ -f "$source_dir/.config" ]]; then
-    cp "$source_dir/.config" "$output_dir/${prefix%-}.config"
+    cp "$source_dir/.config" "$output_dir/$config_name"
 fi
 
-# Regenerating sums after renaming keeps `sha256sum -c` valid as shipped.
+# Regenerating sums keeps `sha256sum -c` valid as shipped.
 (
     cd "$output_dir"
     for file in *; do
@@ -56,7 +58,7 @@ fi
         *sha256sums) ;;
         *) printf '%s\n' "$file" ;;
         esac
-    done | LC_ALL=C sort | xargs -r sha256sum >"${prefix}sha256sums"
+    done | LC_ALL=C sort | xargs -r sha256sum >sha256sums
 )
 
 # GITHUB_ENV is optional so the script stays runnable in local tests.
@@ -68,4 +70,4 @@ if [[ -n "${GITHUB_ENV:-}" ]]; then
 fi
 echo "KERNEL_VERSION=$kernel_version"
 echo "FIRMWARE_DATE=$firmware_date"
-echo "firmware organized in $output_dir with prefix $prefix"
+echo "firmware organized in $output_dir"

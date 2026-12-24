@@ -2,21 +2,21 @@
 
 ## Naming
 
-Dates use Asia/Shanghai time (`%Y.%m.%d-%H%M`) and the kernel version comes
-from the built manifest.
+Firmware files keep their default build names; the kernel version in the
+release notes comes from the built manifest.
 
 | Item | Format | Example |
 | --- | --- | --- |
-| Artifact name | `openwrt-x86-64-<date>-kernel-<version>` | `openwrt-x86-64-2026.12.22-1030-kernel-7.4` |
+| Artifact name | `zerowrt-x86-64-generic` | `zerowrt-x86-64-generic` |
 | Release tag and name | `x86_64` | `x86_64` |
-| File prefix | `openwrt-x86-64-<date>-kernel-<version>-` | `openwrt-x86-64-2026.12.22-1030-kernel-7.4-...combined-efi.img.gz` |
+| Firmware image | `zerowrt-x86-64-generic-*.img.gz` | `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz` |
 
 ## Contents
 
 `scripts/organize-firmware.sh` copies the combined images, kernel binary,
-manifest, and `config.buildinfo` into `upload/` with the prefix, adds the
-expanded `.config` as `openwrt-x86-64-<date>-kernel-<version>.config`, and
-regenerates `sha256sums` after renaming so verification works as shipped:
+manifest, and `config.buildinfo` into `upload/` under their default names,
+adds the expanded `.config` as `zerowrt-x86-64-generic.config`, and
+regenerates `sha256sums` so verification works as shipped:
 
 ```sh
 sha256sum -c *sha256sums

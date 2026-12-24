@@ -45,7 +45,7 @@ make download                  then delete truncated files in dl/
 make -j$(nproc) || make -j1 V=s
         |
         v
-scripts/organize-firmware.sh   prefixed files in upload/, fresh sha256sums
+scripts/organize-firmware.sh   default-named files in upload/, fresh sha256sums
         |
         v
 kmod collect + published check sign/publish only on a new vermagic
@@ -105,10 +105,8 @@ seconds instead of hours.
 
 The release tag and name are fixed as `x86_64`; each build deletes the
 previous release and its tag before publishing, so assets never
-accumulate. Artifacts and files keep the
-`openwrt-x86-64-<date>-kernel-<version>` prefix, with Asia/Shanghai dates
-and the kernel version read from the built manifest, so names describe
-what actually built.
+accumulate. Firmware files keep their default build names
+(`zerowrt-x86-64-generic-*.img.gz`) with no date or kernel prefix.
 
 ### One build for firmware and kmod
 
