@@ -137,8 +137,10 @@ jobs:
       - name: Install firmware overlay
         run: |
           cp -a files/. openwrt/files/
+          mkdir -p openwrt/files/etc/apk/keys
+          cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/
           find openwrt/files -type d -exec chmod 755 {} +
-          chmod 644 openwrt/files/etc/apk/keys/*.pem
+          chmod 644 openwrt/files/etc/apk/keys/key-build.pem
           chmod 755 openwrt/files/etc/uci-defaults/99-custom.sh
 
       - name: Prepare config

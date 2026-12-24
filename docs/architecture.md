@@ -27,6 +27,15 @@ actions/cache@v6               openwrt/.ccache + openwrt/dl
 feeds update -a && feeds install -a
         |
         v
+scripts/clone-extra-packages.sh  Nikki into openwrt/package/nikki
+        |
+        v
+scripts/cache-restore.sh       GHCR toolchain cache (fail fast if missing)
+        |
+        v
+files/ overlay + feed key      first-boot defaults, forced 755/644 modes
+        |
+        v
 scripts/prepare-config.sh      diffconfig + defconfig + asserts
         |
         v
@@ -102,4 +111,4 @@ what actually built.
 
 Retention is enforced by `scripts/cleanup.sh` with the `gh` CLI, so no
 third-party deletion action receives write access. It is manual only,
-defaults to dry-run, and never deletes the fixed `x86_64` release.
+defaults to dry-run, and never deletes the fixed `x86_64` or `kmod-*` releases.

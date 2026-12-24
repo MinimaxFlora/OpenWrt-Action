@@ -43,7 +43,6 @@
 
 Only maintainers with write access can start a build. Fork the repository to run your own builds.
 
-
 ## Configuration
 
 Edit `config/x86_64.config` to change the firmware. It is a diffconfig: `make defconfig` expands it against the source defaults, so only list what differs. The default config selects the x86_64 generic target, LuCI with Simplified Chinese, and a 944 MB root filesystem partition.
@@ -60,7 +59,7 @@ Verify downloads before flashing:
 sha256sum -c *sha256sums
 ```
 
-Use the `combined-efi` image for UEFI boot and the plain `combined` image for legacy BIOS boot. The upstream default LAN address is `192.168.1.1`. Back up your configuration first; flashing is at your own risk.
+Use the `combined-efi` image for UEFI boot and the plain `combined` image for legacy BIOS boot. The default LAN address is `10.0.0.1`. Back up your configuration first; flashing is at your own risk.
 
 ## Cleanup
 

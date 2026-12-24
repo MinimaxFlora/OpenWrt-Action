@@ -379,6 +379,7 @@ check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cac
 check "kmod workflow signs with secret" contains .github/workflows/kmod.yml "secrets.APK_PRIVATE_KEY"
 check "kmod pages domain is fixed" contains .github/workflows/kmod.yml "kmod.tatalvpai.vip"
 check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip"
+check "feed key has a single source" contains .github/workflows/build.yml "cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/"
 
 echo
 echo "$pass passed, $fail failed"

@@ -45,7 +45,7 @@ GHCR cache restore → overlay → `prepare-config.sh` → config assertions →
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
 | `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder. |
 | `scripts/kmod-sign` | Sign kmod apk files and the packages.adb index. |
-| `files/` | Firmware overlay: feed signing key and 99-custom.sh first-boot defaults. |
+| `files/` | Firmware overlay: 99-custom.sh first-boot defaults (feed key copied from `.github/keys/`). |
 | `.github/pages/` | Directory-listing assets for the kmod feed site. |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
 | `assets/banner.jpg` | Single shared banner for all five READMEs. |
