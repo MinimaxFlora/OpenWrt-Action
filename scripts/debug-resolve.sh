@@ -16,6 +16,8 @@ if [[ "$mode" != "compile" && "$mode" != "host-compile" ]]; then
 fi
 
 # Accept a pasted make target by stripping its trailing action.
+package="${package%/host/compile}"
+package="${package%/host/clean}"
 package="${package%/compile}"
 package="${package%/host-compile}"
 package="${package%/clean}"
@@ -51,4 +53,9 @@ if [[ "${#matches[@]}" -gt 1 ]]; then
     exit 1
 fi
 
-echo "${matches[0]}/$mode"
+# OpenWrt host targets are <package>/host/<action>, not <package>/host-<action>.
+if [[ "$mode" == "host-compile" ]]; then
+    echo "${matches[0]}/host/compile"
+else
+    echo "${matches[0]}/compile"
+fi

@@ -169,6 +169,8 @@ check "config BPF section is one line" contains config/x86_64.config "### BPF ##
 check "build workflow has no inputs" not_contains .github/workflows/build.yml "inputs."
 check "kmod workflow is merged away" test ! -e .github/workflows/kmod.yml
 check "debug inputs reach shell through env" contains .github/workflows/debug.yml 'DEBUG_PACKAGE:'
+check "debug host clean uses host/clean target" contains .github/workflows/debug.yml '/host/clean'
+check "debug has no invalid host-clean target" not_contains .github/workflows/debug.yml 'host-clean'
 check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "name: Publish release"
 check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
 check "cleanup never prunes kmod releases" contains scripts/cleanup.sh 'startswith("kmod-")'
@@ -442,9 +444,10 @@ debug_resolve_fixture() {
     touch "$src/package/feeds/packages/gn/Makefile" \
         "$src/package/feeds/luci/luci-app-homeproxy/Makefile" \
         "$src/package/nikki/luci-app-nikki/Makefile"
-    [[ "$(bash scripts/debug-resolve.sh "$src" gn host-compile)" == "package/feeds/packages/gn/host-compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" gn host-compile)" == "package/feeds/packages/gn/host/compile" ]] || return 1
     [[ "$(bash scripts/debug-resolve.sh "$src" luci-app-homeproxy compile)" == "package/feeds/luci/luci-app-homeproxy/compile" ]] || return 1
-    [[ "$(bash scripts/debug-resolve.sh "$src" package/feeds/packages/gn/host-compile host-compile)" == "package/feeds/packages/gn/host-compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" package/feeds/packages/gn/host/compile host-compile)" == "package/feeds/packages/gn/host/compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" package/feeds/packages/gn/host/clean host-compile)" == "package/feeds/packages/gn/host/compile" ]] || return 1
     ! bash scripts/debug-resolve.sh "$src" missing-pkg compile >/dev/null 2>&1 || return 1
     ! bash scripts/debug-resolve.sh "$src" 'gn;rm' compile >/dev/null 2>&1
 }
