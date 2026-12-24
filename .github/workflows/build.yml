@@ -153,11 +153,13 @@ jobs:
           grep -qx "CONFIG_LINUX_7_4=y" openwrt/.config
 
       # Tiny files in dl are truncated downloads that would poison the build.
+      # Restored go-mod-cache can miss module files and break Go packages.
       - name: Download sources
         working-directory: openwrt
         run: |
           make download -j"$(nproc)"
           find dl -type f -size -1024c -delete
+          rm -rf dl/go-mod-cache
 
       # A restrictive umask makes rootfs dirs 0770 and breaks ubusd startup.
       # Parallel races fail single packages; retry parallel before -j1.
