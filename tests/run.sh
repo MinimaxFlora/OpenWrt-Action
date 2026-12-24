@@ -379,6 +379,8 @@ check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cac
 check "kmod workflow signs with secret" contains .github/workflows/kmod.yml "secrets.APK_PRIVATE_KEY"
 check "kmod pages domain is fixed" contains .github/workflows/kmod.yml "kmod.tatalvpai.vip"
 check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip"
+# The 25.12.7 feeds are signed with the release key, not the snapshots key.
+check "firmware overlay presets OpenWrt 25.12 key" test -f files/etc/apk/keys/openwrt-25.12.pem
 
 echo
 echo "$pass passed, $fail failed"
