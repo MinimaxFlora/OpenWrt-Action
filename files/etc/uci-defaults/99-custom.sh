@@ -13,20 +13,13 @@ if [ -f "$distfeeds" ]; then
     echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
 fi
 
-# firewall
-[ "$(grep -c shortcut_fe /etc/config/firewall)" -eq '0' ] && uci set firewall.@defaults[0].flow_offloading='1'
-if [ "$(ip link show | grep -c '^.*: eth')" -le 1 ] || [ "$OPENWRT_BOARD" = "armsr/armv8" ]; then
-    uci set firewall.@zone[1].input='ACCEPT'
-fi
-uci set firewall.@defaults[0].input='ACCEPT'
+# firewall software offloading
+uci set firewall.@defaults[0].flow_offloading='1'
 uci commit firewall
 
-# default theme
-uci set luci.main.mediaurlbase='/luci-static/argon'
-uci set luci.main.pollinterval='3'
+# argon light mode
 uci set argon.@global[0].mode='light'
 uci commit argon
-uci commit luci
 
 # nikki routing
 uci set nikki.mixin.geoip_format='dat'
