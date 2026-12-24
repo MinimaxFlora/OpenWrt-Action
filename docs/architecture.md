@@ -48,6 +48,9 @@ make -j$(nproc) || make -j1 V=s
 scripts/organize-firmware.sh   prefixed files in upload/, fresh sha256sums
         |
         v
+kmod collect + published check sign/publish only on a new vermagic
+        |
+        v
 actions/upload-artifact@v7     14-day artifact
         |
         v
@@ -106,6 +109,25 @@ accumulate. Artifacts and files keep the
 `openwrt-x86-64-<date>-kernel-<version>` prefix, with Asia/Shanghai dates
 and the kernel version read from the built manifest, so names describe
 what actually built.
+
+### One build for firmware and kmod
+
+Firmware and kmod come from the same compile, so `build.yml` collects
+the kmod feed after organizing firmware and checks the `kmod` branch
+for the exact vermagic folder. A new vermagic (or the first run, with
+no branch yet) signs and publishes the `kmod-<version>` release and
+the accumulating Pages branch before the firmware release, so the
+firmware never points at an unpublished feed. An unchanged vermagic
+skips signing and publishing entirely. The trade-off: adding a kmod
+package without a kernel change does not republish; delete the folder
+from the `kmod` branch to force it.
+
+### Debug workflow
+
+`debug.yml` repeats the build environment, then verbose-builds one
+input package (`compile` or `host-compile`, cleaned first by default)
+so the exact error line appears in minutes instead of after a full
+parallel build and its single-thread retry.
 
 ### Cleanup without third-party actions
 

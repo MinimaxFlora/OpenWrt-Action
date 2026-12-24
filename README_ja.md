@@ -36,7 +36,7 @@
 
 ## ビルド方法
 
-1. まず Actions タブで **Build toolchain x86_64** を一度実行し、プリビルド済みツールチェーンキャッシュイメージを GHCR に公開します。再実行はツールチェーン、gcc、設定が変わったときだけです。**Build kmod x86_64** は署名済みカーネルモジュールを正確なカーネルバージョンごとに https://kmod.tatalvpai.vip/ へ公開します。
+1. まず Actions タブで **Build toolchain x86_64** を一度実行し、プリビルド済みツールチェーンキャッシュイメージを GHCR に公開します。再実行はツールチェーン、gcc、設定が変わったときだけです。ファームウェアビルドはカーネル vermagic が変わるたびに署名済みカーネルモジュールを https://kmod.tatalvpai.vip/ へ公開します。**Debug package** は単一パッケージを詳細ビルドして正確なエラーを表示します。
 2. [Actions タブ](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)を開き、**Build OpenWrt x86_64** を選択します。
 3. **Run workflow** をクリックします。
 4. 実行が終わるのを待って、成果物または `x86_64` リリースアセットをダウンロードします。入力はありません。ソースブランチ、カーネル、リリースは固定です。

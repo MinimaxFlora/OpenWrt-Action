@@ -36,7 +36,7 @@
 
 ## How to build
 
-1. First run **Build toolchain x86_64** once (Actions tab) to publish the prebuilt toolchain cache image to GHCR; rerun it only when the toolchain, gcc, or config changes. **Build kmod x86_64** publishes signed kernel modules to https://kmod.tatalvpai.vip/ per exact kernel version.
+1. First run **Build toolchain x86_64** once (Actions tab) to publish the prebuilt toolchain cache image to GHCR; rerun it only when the toolchain, gcc, or config changes. The firmware build also publishes signed kernel modules to https://kmod.tatalvpai.vip/ whenever the kernel vermagic changes; **Debug package** verbose-builds one package to surface its exact error.
 2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt x86_64**.
 3. Click **Run workflow**.
 4. Wait for the run to finish, then download the artifact or the `x86_64` release assets. There are no inputs: the source branch, kernel, and release are fixed.

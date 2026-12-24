@@ -16,15 +16,21 @@ changed, and `dl/` timestamps are backdated so make does not rebuild
 over fresh tarballs. Pushing code never compiles firmware; it only
 runs QC.
 
-**Actions → Build kmod x86_64** compiles the same tree, collects
-`bin/targets/x86/64/packages`, signs the apk index with the
+The same build also collects `bin/targets/x86/64/packages` as the
+kmod feed. When the exact kernel version folder (`7.4~<vermagic>-r1`)
+is not on the `kmod` branch yet, it signs the apk index with the
 `APK_PRIVATE_KEY` secret, uploads `x86_64-<kernel-version>.tar.gz` to
 the `kmod-<kernel-version>` release, and publishes the folder to the
-accumulating `kmod` Pages branch at https://kmod.tatalvpai.vip/.
-Folders are named by the exact kernel package version
-(`7.4~<vermagic>-r1`); kmod packages only install on a kernel with the
-identical vermagic hash. The firmware overlay (`files/`) presets the
-public key and a first-boot script that writes the matching feed URL.
+accumulating `kmod` Pages branch at https://kmod.tatalvpai.vip/
+before the firmware release. An unchanged vermagic skips kmod
+publishing. Kmod packages only install on a kernel with the identical
+vermagic hash. The firmware overlay (`files/`) presets the public key
+and a first-boot script that writes the matching feed URL.
+
+**Actions → Debug package** verbose-builds one package by name or path
+(`compile` or `host-compile` for host tools such as gn, cleaned first
+by default) in the same environment, so the exact error line is
+visible without a full build.
 
 Every build clones the `kernel-7.4` branch of `zerowrt/zerowrt`
 with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
@@ -54,8 +60,9 @@ instead of cancelling each other.
 9. Downloads package sources and deletes truncated files under `dl/`.
 10. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure
    so the real error is visible in the log.
-11. Organizes firmware into `upload/`, uploads the artifact, deletes the
-    previous `x86_64` release, and publishes the new `x86_64` release.
+11. Organizes firmware into `upload/`, publishes the kmod feed when the
+    vermagic is new, uploads the artifact, deletes the previous
+    `x86_64` release, and publishes the new `x86_64` release.
 
 ## Local verification
 

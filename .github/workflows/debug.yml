@@ -1,27 +1,40 @@
-# Builds and signs the kmod feed for the exact kernel vermagic.
-name: Build kmod x86_64
+# Verbose single-package build so failures surface in minutes, not hours.
+name: Debug package
 
 on:
   workflow_dispatch:
+    inputs:
+      package:
+        description: "Package name or path, e.g. gn or luci-app-homeproxy"
+        required: true
+        type: string
+      mode:
+        description: "Host tools such as gn need host-compile"
+        required: true
+        default: compile
+        type: choice
+        options:
+          - compile
+          - host-compile
+      clean:
+        description: "Clean first so stamps cannot hide the failure"
+        required: true
+        default: true
+        type: boolean
 
 env:
   SOURCE_REF: kernel-7.4
   CACHE_IMAGE: ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest
 
 permissions:
-  contents: write
+  contents: read
   packages: read
 
-# Builds queue instead of cancelling a nearly finished compile.
-concurrency:
-  group: build-x86_64
-  cancel-in-progress: false
-
 jobs:
-  build:
-    name: Build x86_64 kmod feed
+  debug:
+    name: Debug package build
     runs-on: ubuntu-26.04
-    timeout-minutes: 350
+    timeout-minutes: 180
     steps:
       # Adapted from sbwml/actions free-disk (MIT, Copyright (c) 2024 Bard); inlined because it must run before checkout.
       - name: Free disk space
@@ -132,7 +145,6 @@ jobs:
       - name: Restore GHCR cache
         run: bash scripts/cache-restore.sh openwrt "$CACHE_IMAGE"
 
-
       - name: Prepare config
         run: bash scripts/prepare-config.sh openwrt
 
@@ -142,88 +154,41 @@ jobs:
           grep -qx "CONFIG_TARGET_x86_64=y" openwrt/.config
           grep -qx "CONFIG_LINUX_7_4=y" openwrt/.config
 
-      # Tiny files in dl are truncated downloads that would poison the build.
-      - name: Download sources
+      # Inputs reach shell through env so they cannot inject commands.
+      - name: Resolve package target
+        env:
+          DEBUG_PACKAGE: ${{ inputs.package }}
+          DEBUG_MODE: ${{ inputs.mode }}
+        run: |
+          target="$(bash scripts/debug-resolve.sh openwrt "$DEBUG_PACKAGE" "$DEBUG_MODE")"
+          echo "DEBUG_TARGET=$target" >> "$GITHUB_ENV"
+          echo "target: $target"
+
+      - name: Clean package
+        if: inputs.clean
+        env:
+          DEBUG_MODE: ${{ inputs.mode }}
         working-directory: openwrt
         run: |
-          make download -j"$(nproc)"
-          find dl -type f -size -1024c -delete
+          if [ "$DEBUG_MODE" = "host-compile" ]; then
+            make "${DEBUG_TARGET%/host-compile}/host-clean" V=s
+          else
+            make "${DEBUG_TARGET%/compile}/clean" V=s
+          fi
 
-      # A restrictive umask makes rootfs dirs 0770 and breaks ubusd startup.
-      - name: Compile firmware and kmods
+      # Single-thread verbose output puts the exact error line in the log.
+      - name: Compile package verbosely
         working-directory: openwrt
         run: |
           umask 022
-          make -j"$(nproc)" || make -j1 V=s
+          set -o pipefail
+          make "$DEBUG_TARGET" -j1 V=s 2>&1 | tee "$GITHUB_WORKSPACE/debug.log"
 
-      - name: Collect kmods
-        run: bash scripts/kmod-collect.sh openwrt kmod-feed
-
-      # sbwml layout: key pair extracted into the openwrt tree, then
-      # scripts/kmod-sign signs the index; apk key only, no opkg key.
-      - name: Sign kmod index
-        env:
-          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
-        run: |
-          if [ -z "${APK_PRIVATE_KEY:-}" ]; then
-            echo "::error::APK_PRIVATE_KEY secret is missing"
-            exit 1
-          fi
-          printf '%s\n' "$APK_PRIVATE_KEY" > openwrt/private-key.pem
-          chmod 600 openwrt/private-key.pem
-          cp .github/keys/key-build.pem openwrt/public-key.pem
-          # A mismatched secret would sign an index routers cannot verify.
-          openssl pkey -in openwrt/private-key.pem -pubout -out "$RUNNER_TEMP/pub.pem"
-          cmp "$RUNNER_TEMP/pub.pem" openwrt/public-key.pem
-          cd openwrt
-          bash ../scripts/kmod-sign "$GITHUB_WORKSPACE/kmod-feed/$KMOD_VERSION"
-          rm -f private-key.pem public-key.pem
-
-      - name: Pack kmod archive
-        run: tar -zcf "x86_64-$KMOD_VERSION.tar.gz" -C kmod-feed "$KMOD_VERSION"
-
-      # The per-version tag is replaced so rebuilds never accumulate.
-      - name: Remove previous kmod release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release delete "kmod-$KMOD_VERSION" --yes --cleanup-tag || true
-
-      - name: Publish kmod release
-        uses: softprops/action-gh-release@v3
+      - name: Upload debug log
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: kmod-${{ env.KMOD_VERSION }}
-          name: kmod-${{ env.KMOD_VERSION }}
-          body: |
-            Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
-            Source commit: ${{ env.SOURCE_SHA }}
-            Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb
-          files: x86_64-${{ env.KMOD_VERSION }}.tar.gz
-
-      # Old kernel folders stay: routers on older firmware still need them.
-      - name: Publish kmod feed to Pages branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          site="$GITHUB_WORKSPACE/kmod-site"
-          if git clone -q --depth 1 --branch kmod \
-              "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-              "$site" 2>/dev/null; then
-            echo "cloned existing kmod branch"
-          else
-            mkdir -p "$site"
-            git -C "$site" init -q -b kmod
-          fi
-          rm -rf "${site:?}/${KMOD_VERSION:?}"
-          cp -a "kmod-feed/$KMOD_VERSION" "$site/"
-          cp .github/keys/key-build.pem "$site/"
-          cp .github/pages/favicon.ico "$site/"
-          printf 'kmod.tatalvpai.vip\n' > "$site/CNAME"
-          : > "$site/.nojekyll"
-          python3 .github/pages/make_index.py "$site"
-          cd "$site"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "kmod: $KMOD_VERSION" || echo "feed unchanged"
-          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kmod
+          name: debug-log
+          path: debug.log
+          if-no-files-found: ignore
+          retention-days: 14

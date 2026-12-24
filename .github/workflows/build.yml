@@ -1,4 +1,4 @@
-# Firmware builds are manual only so a commit never starts a multi-hour job.
+# One manual build publishes firmware and, on a new vermagic, the kmod feed.
 name: Build OpenWrt x86_64
 
 on:
@@ -168,6 +168,91 @@ jobs:
 
       - name: Organize firmware
         run: bash scripts/organize-firmware.sh openwrt upload
+
+
+      - name: Collect kmods
+        run: bash scripts/kmod-collect.sh openwrt kmod-feed
+
+      # Same vermagic means the signed feed already matches this kernel.
+      - name: Check published kmod feed
+        id: kmod
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/kmod-published.sh "$KMOD_VERSION"
+
+      # sbwml layout: key pair extracted into the openwrt tree, then
+      # scripts/kmod-sign signs the index; apk key only, no opkg key.
+      - name: Sign kmod index
+        if: steps.kmod.outputs.published != 'true'
+        env:
+          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
+        run: |
+          if [ -z "${APK_PRIVATE_KEY:-}" ]; then
+            echo "::error::APK_PRIVATE_KEY secret is missing"
+            exit 1
+          fi
+          printf '%s\n' "$APK_PRIVATE_KEY" > openwrt/private-key.pem
+          chmod 600 openwrt/private-key.pem
+          cp .github/keys/key-build.pem openwrt/public-key.pem
+          # A mismatched secret would sign an index routers cannot verify.
+          openssl pkey -in openwrt/private-key.pem -pubout -out "$RUNNER_TEMP/pub.pem"
+          cmp "$RUNNER_TEMP/pub.pem" openwrt/public-key.pem
+          cd openwrt
+          bash ../scripts/kmod-sign "$GITHUB_WORKSPACE/kmod-feed/$KMOD_VERSION"
+          rm -f private-key.pem public-key.pem
+
+      - name: Pack kmod archive
+        if: steps.kmod.outputs.published != 'true'
+        run: tar -zcf "x86_64-$KMOD_VERSION.tar.gz" -C kmod-feed "$KMOD_VERSION"
+
+      # The per-version tag is replaced so rebuilds never accumulate.
+      - name: Remove previous kmod release
+        if: steps.kmod.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "kmod-$KMOD_VERSION" --yes --cleanup-tag || true
+
+      - name: Publish kmod release
+        if: steps.kmod.outputs.published != 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: kmod-${{ env.KMOD_VERSION }}
+          name: kmod-${{ env.KMOD_VERSION }}
+          body: |
+            Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
+            Source commit: ${{ env.SOURCE_SHA }}
+            Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb
+          files: x86_64-${{ env.KMOD_VERSION }}.tar.gz
+
+      # Old kernel folders stay: routers on older firmware still need them.
+      - name: Publish kmod feed to Pages branch
+        if: steps.kmod.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          site="$GITHUB_WORKSPACE/kmod-site"
+          if git clone -q --depth 1 --branch kmod \
+              "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+              "$site" 2>/dev/null; then
+            echo "cloned existing kmod branch"
+          else
+            mkdir -p "$site"
+            git -C "$site" init -q -b kmod
+          fi
+          rm -rf "${site:?}/${KMOD_VERSION:?}"
+          cp -a "kmod-feed/$KMOD_VERSION" "$site/"
+          cp .github/keys/key-build.pem "$site/"
+          cp .github/pages/favicon.ico "$site/"
+          printf 'kmod.tatalvpai.vip\n' > "$site/CNAME"
+          : > "$site/.nojekyll"
+          python3 .github/pages/make_index.py "$site"
+          cd "$site"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "kmod: $KMOD_VERSION" || echo "feed unchanged"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kmod
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v7

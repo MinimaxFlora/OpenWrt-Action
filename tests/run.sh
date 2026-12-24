@@ -63,10 +63,12 @@ assert triggers(build)["workflow_dispatch"] is None
 assert build["env"]["SOURCE_REF"] == "kernel-7.4"
 steps = build["jobs"]["build"]["steps"]
 publish = [step for step in steps if step.get("uses", "").startswith("softprops/")]
-assert len(publish) == 1
-assert publish[0]["with"]["tag_name"] == "x86_64"
-assert publish[0]["with"]["name"] == "x86_64"
-assert "if" not in publish[0]
+assert len(publish) == 2
+assert publish[0]["with"]["tag_name"] == "kmod-${{ env.KMOD_VERSION }}"
+assert publish[0]["if"] == "steps.kmod.outputs.published != 'true'"
+assert publish[1]["with"]["tag_name"] == "x86_64"
+assert publish[1]["with"]["name"] == "x86_64"
+assert "if" not in publish[1]
 assert build["jobs"]["build"]["runs-on"] == "ubuntu-26.04"
 
 cleanup = load(".github/workflows/cleanup.yml")
@@ -75,6 +77,15 @@ cleanup_inputs = triggers(cleanup)["workflow_dispatch"]["inputs"]
 assert cleanup_inputs["dry_run"]["default"] is True
 assert cleanup_inputs["keep_releases"]["default"] == "10"
 assert cleanup_inputs["keep_run_days"]["default"] == "30"
+
+debug = load(".github/workflows/debug.yml")
+assert set(triggers(debug)) == {"workflow_dispatch"}
+debug_inputs = triggers(debug)["workflow_dispatch"]["inputs"]
+assert debug_inputs["package"]["required"] is True
+assert debug_inputs["mode"]["options"] == ["compile", "host-compile"]
+assert debug_inputs["clean"]["default"] is True
+pages = load(".github/workflows/pages.yml")
+assert triggers(pages)["workflow_run"]["workflows"] == ["Build OpenWrt x86_64"]
 
 qc = load(".github/workflows/qc.yml")
 assert "push" in triggers(qc)
@@ -156,7 +167,9 @@ check "config includes coreutils" contains config/x86_64.config "CONFIG_PACKAGE_
 check "config coreutils section is one line" contains config/x86_64.config "### GNU Core Utilities ###"
 check "config BPF section is one line" contains config/x86_64.config "### BPF ###"
 check "build workflow has no inputs" not_contains .github/workflows/build.yml "inputs."
-check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "softprops/action-gh-release@v3"
+check "kmod workflow is merged away" test ! -e .github/workflows/kmod.yml
+check "debug inputs reach shell through env" contains .github/workflows/debug.yml 'DEBUG_PACKAGE:'
+check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "name: Publish release"
 check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
 check "cleanup never prunes kmod releases" contains scripts/cleanup.sh 'startswith("kmod-")'
 
@@ -376,12 +389,64 @@ check "kmod-collect names folder by kernel vermagic" kmod_collect_fixture
 
 check "build restores GHCR cache" contains .github/workflows/build.yml "cache-restore.sh"
 check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cache-save.sh"
-check "kmod workflow signs with secret" contains .github/workflows/kmod.yml "secrets.APK_PRIVATE_KEY"
+check "build signs kmod with secret" contains .github/workflows/build.yml "secrets.APK_PRIVATE_KEY"
 check "build leaves host CXX to packages" not_contains .github/workflows/build.yml "export CXX="
-check "kmod leaves host CXX to packages" not_contains .github/workflows/kmod.yml "export CXX="
-check "kmod pages domain is fixed" contains .github/workflows/kmod.yml "kmod.tatalvpai.vip"
+check "debug leaves host CXX to packages" not_contains .github/workflows/debug.yml "export CXX="
+check "kmod pages domain is fixed" contains .github/workflows/build.yml "kmod.tatalvpai.vip"
 check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip"
 check "feed key has a single source" contains .github/workflows/build.yml "cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/"
+
+kmod_published_fixture() {
+    local bin="$tmp_dir/fakebin2"
+    mkdir -p "$bin"
+    cat >"$bin/gh" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$FAKE_GH_RESULT" == "ok" ]]; then
+    exit 0
+elif [[ "$FAKE_GH_RESULT" == "missing" ]]; then
+    echo "gh: Not Found (HTTP 404)" >&2
+    exit 1
+else
+    echo "gh: Bad credentials (HTTP 401)" >&2
+    exit 1
+fi
+EOF
+    chmod +x "$bin/gh"
+    local out="$tmp_dir/kmod-published-out"
+    : >"$out"
+    PATH="$bin:$PATH" FAKE_GH_RESULT=ok GH_TOKEN=t \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action GITHUB_OUTPUT="$out" \
+        bash scripts/kmod-published.sh "7.4~abc123-r1" >/dev/null || return 1
+    grep -qx "published=true" "$out" || return 1
+    : >"$out"
+    PATH="$bin:$PATH" FAKE_GH_RESULT=missing GH_TOKEN=t \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action GITHUB_OUTPUT="$out" \
+        bash scripts/kmod-published.sh "7.4~abc123-r1" >/dev/null || return 1
+    grep -qx "published=false" "$out" || return 1
+    ! PATH="$bin:$PATH" FAKE_GH_RESULT=auth GH_TOKEN=t \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+        bash scripts/kmod-published.sh "7.4~abc123-r1" >/dev/null 2>&1 || return 1
+    ! PATH="$bin:$PATH" FAKE_GH_RESULT=ok GH_TOKEN=t \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+        bash scripts/kmod-published.sh "../evil" >/dev/null 2>&1
+}
+check "kmod-published distinguishes published, missing, and auth errors" kmod_published_fixture
+
+debug_resolve_fixture() {
+    local src="$tmp_dir/debug-src"
+    mkdir -p "$src/package/feeds/packages/gn" \
+        "$src/package/feeds/luci/luci-app-homeproxy" \
+        "$src/package/nikki/luci-app-nikki"
+    touch "$src/package/feeds/packages/gn/Makefile" \
+        "$src/package/feeds/luci/luci-app-homeproxy/Makefile" \
+        "$src/package/nikki/luci-app-nikki/Makefile"
+    [[ "$(bash scripts/debug-resolve.sh "$src" gn host-compile)" == "package/feeds/packages/gn/host-compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" luci-app-homeproxy compile)" == "package/feeds/luci/luci-app-homeproxy/compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" package/feeds/packages/gn/host-compile host-compile)" == "package/feeds/packages/gn/host-compile" ]] || return 1
+    ! bash scripts/debug-resolve.sh "$src" missing-pkg compile >/dev/null 2>&1 || return 1
+    ! bash scripts/debug-resolve.sh "$src" 'gn;rm' compile >/dev/null 2>&1
+}
+check "debug-resolve maps names and paths to make targets" debug_resolve_fixture
 
 echo
 echo "$pass passed, $fail failed"

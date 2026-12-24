@@ -36,7 +36,7 @@
 
 ## 如何編譯
 
-1. 先在 Actions 頁面執行一次 **Build toolchain x86_64**，將預編譯工具鏈快取映像發布到 GHCR；工具鏈、gcc 或設定變化時才需重跑。**Build kmod x86_64** 按確切核心版本將簽名核心模組發布到 https://kmod.tatalvpai.vip/。
+1. 先在 Actions 頁面執行一次 **Build toolchain x86_64**，將預編譯工具鏈快取映像發布到 GHCR；工具鏈、gcc 或設定變化時才需重跑。韌體編譯還會在核心 vermagic 變化時將簽名核心模組發布到 https://kmod.tatalvpai.vip/；**Debug package** 可詳細編譯單個套件以查看確切錯誤。
 2. 開啟 [Actions 頁面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，選擇 **Build OpenWrt x86_64**。
 3. 點擊 **Run workflow**。
 4. 等待執行結束，下載建置產物或 `x86_64` 版本附件。沒有輸入參數：原始碼分支、核心與版本都是固定的。

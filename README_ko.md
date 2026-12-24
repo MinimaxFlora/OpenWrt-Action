@@ -36,7 +36,7 @@
 
 ## 빌드 방법
 
-1. 먼저 Actions 탭에서 **Build toolchain x86_64**를 한 번 실행해 미리 빌드된 툴체인 캐시 이미지를 GHCR에 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다. **Build kmod x86_64**는 서명된 커널 모듈을 정확한 커널 버전별로 https://kmod.tatalvpai.vip/에 게시합니다.
+1. 먼저 Actions 탭에서 **Build toolchain x86_64**를 한 번 실행해 미리 빌드된 툴체인 캐시 이미지를 GHCR에 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다. 펌웨어 빌드는 커널 vermagic가 바뀔 때마다 서명된 커널 모듈을 https://kmod.tatalvpai.vip/에 게시합니다. **Debug package**는 단일 패키지를 상세 빌드해 정확한 오류를 보여줍니다.
 2. [Actions 탭](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)을 열고 **Build OpenWrt x86_64**를 선택합니다.
 3. **Run workflow**를 클릭합니다.
 4. 실행이 끝날 때까지 기다린 뒤 아티팩트나 `x86_64` 릴리스 자산을 다운로드합니다. 입력은 없습니다. 소스 브랜치, 커널, 릴리스가 고정되어 있습니다.

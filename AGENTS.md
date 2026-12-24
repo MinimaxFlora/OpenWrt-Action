@@ -13,14 +13,18 @@ this repository; this file only pins the hard rules.
   workflow into the GHCR image
   `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (zstd chunks
   as image layers, adapted from smallprogram/OpenWrtAction); `build.yml`
-  and `kmod.yml` restore it and fail fast if it is missing. Rerun the
+  and `debug.yml` restore it and fail fast if it is missing. Rerun the
   toolchain workflow when toolchain/gcc/config change.
-- The manual `kmod.yml` workflow publishes signed kernel modules per
-  exact kernel version (`7.4~<vermagic>-r1` folders) to a `kmod-<version>`
-  release and the accumulating `kmod` Pages branch
-  (kmod.tatalvpai.vip); old kernel folders are never deleted, and
-  cleanup never prunes `x86_64` or `kmod-*` releases. Signing uses the
-  `APK_PRIVATE_KEY` secret; the public key is `.github/keys/key-build.pem`.
+- `build.yml` also publishes signed kernel modules per exact kernel
+  version (`7.4~<vermagic>-r1` folders) to a `kmod-<version>` release
+  and the accumulating `kmod` Pages branch (kmod.tatalvpai.vip), but
+  only when that vermagic folder is not published yet; old kernel
+  folders are never deleted, and cleanup never prunes `x86_64` or
+  `kmod-*` releases. Signing uses the `APK_PRIVATE_KEY` secret; the
+  public key is `.github/keys/key-build.pem`.
+- The manual `debug.yml` workflow verbose-builds one input package
+  (`compile` or `host-compile`) in the same environment; its inputs
+  reach shell only through `env:`.
 - The build takes no inputs: it always clones the `kernel-7.4` branch of
   zerowrt/zerowrt and always publishes the `x86_64` release (tag and
   name), replacing the previous one. `config/x86_64.config` is the single
