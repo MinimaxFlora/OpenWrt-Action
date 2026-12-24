@@ -84,6 +84,9 @@ debug_inputs = triggers(debug)["workflow_dispatch"]["inputs"]
 assert debug_inputs["package"]["required"] is True
 assert debug_inputs["mode"]["options"] == ["compile", "host-compile"]
 assert debug_inputs["clean"]["default"] is True
+debug_steps = {step.get("id"): step for step in debug["jobs"]["debug"]["steps"]}
+assert debug_steps["clean"]["continue-on-error"] is True
+assert debug_steps["compile"]["continue-on-error"] is True
 pages = load(".github/workflows/pages.yml")
 assert triggers(pages)["workflow_run"]["workflows"] == ["Build OpenWrt x86_64"]
 

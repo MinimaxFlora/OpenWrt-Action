@@ -125,7 +125,9 @@ from the `kmod` branch to force it.
 `debug.yml` repeats the build environment, then verbose-builds one
 input package (`compile` or `host-compile`, cleaned first by default)
 so the exact error line appears in minutes instead of after a full
-parallel build and its single-thread retry.
+parallel build and its single-thread retry. Clean and compile failures
+do not fail the workflow: the outcome is written to the run summary and
+the verbose log is still uploaded as the `debug-log` artifact.
 
 ### Cleanup without third-party actions
 
