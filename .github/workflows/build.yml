@@ -160,11 +160,12 @@ jobs:
           find dl -type f -size -1024c -delete
 
       # A restrictive umask makes rootfs dirs 0770 and breaks ubusd startup.
+      # Parallel races fail single packages; retry parallel before -j1.
       - name: Compile firmware
         working-directory: openwrt
         run: |
           umask 022
-          make -j"$(nproc)" || make -j1 V=s
+          make -j"$(nproc)" || make -j"$(nproc)" V=s || make -j1 V=s
 
       - name: Organize firmware
         run: bash scripts/organize-firmware.sh openwrt upload
