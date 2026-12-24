@@ -401,6 +401,11 @@ check "build leaves host CXX to packages" not_contains .github/workflows/build.y
 check "debug leaves host CXX to packages" not_contains .github/workflows/debug.yml "export CXX="
 check "kmod pages domain is fixed" contains .github/workflows/build.yml "kmod.tatalvpai.vip"
 check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip"
+check "first boot enables flow offloading" contains files/etc/uci-defaults/99-custom.sh "firewall.@defaults[0].flow_offloading='1'"
+check "first boot defaults to argon theme" contains files/etc/uci-defaults/99-custom.sh "luci.main.mediaurlbase='/luci-static/argon'"
+check "first boot defaults argon to light mode" contains files/etc/uci-defaults/99-custom.sh "argon.@global[0].mode='light'"
+check "first boot drops brutal theme default" not_contains files/etc/uci-defaults/99-custom.sh "brutal"
+check "first boot presets nikki routing" contains files/etc/uci-defaults/99-custom.sh "nikki.mixin.geoip_format='dat'"
 check "feed key has a single source" contains .github/workflows/build.yml "cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/"
 
 kmod_published_fixture() {

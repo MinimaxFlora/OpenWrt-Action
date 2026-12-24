@@ -13,12 +13,33 @@ if [ -f "$distfeeds" ]; then
     echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
 fi
 
-# theme
-if [ -d "/www/luci-static/argon" ] && [ -z "$(uci -q get luci.main.pollinterval)" ]; then
-    uci set luci.main.mediaurlbase='/luci-static/argon'
-    uci set luci.main.pollinterval='3'
-    uci commit luci
+# firewall
+[ "$(grep -c shortcut_fe /etc/config/firewall)" -eq '0' ] && uci set firewall.@defaults[0].flow_offloading='1'
+if [ "$(ip link show | grep -c '^.*: eth')" -le 1 ] || [ "$OPENWRT_BOARD" = "armsr/armv8" ]; then
+    uci set firewall.@zone[1].input='ACCEPT'
 fi
+uci set firewall.@defaults[0].input='ACCEPT'
+uci commit firewall
+
+# default theme
+uci set luci.main.mediaurlbase='/luci-static/argon'
+uci set luci.main.pollinterval='3'
+uci set argon.@global[0].mode='light'
+uci commit argon
+uci commit luci
+
+# nikki routing
+uci set nikki.mixin.geoip_format='dat'
+uci set nikki.mixin.geodata_loader='standard'
+uci set nikki.mixin.geosite_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat'
+uci set nikki.mixin.geoip_dat_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat'
+uci set nikki.mixin.geox_auto_update='1'
+uci set nikki.mixin.geox_update_interval='24'
+uci set nikki.mixin.api_secret='1234567890'
+uci set nikki.@authentication[0].username='zerowrt'
+uci set nikki.@authentication[0].password='1234567890'
+uci set nikki.mixin.tun_device='zerowrt'
+uci commit nikki
 
 # timezone
 uci set system.@system[0].timezone='CST-8'
