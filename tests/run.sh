@@ -137,7 +137,7 @@ check "config enables all kmods" contains config/x86_64.config "CONFIG_ALL_KMODS
 check "config enables all nonshared" contains config/x86_64.config "CONFIG_ALL_NONSHARED=y"
 check "config target section is one line" contains config/x86_64.config "### Target ###"
 check "config kernel section is one line" contains config/x86_64.config "### Kernel ###"
-check "config apps section is one line" contains config/x86_64.config "### APPS ###"
+check "config applications section is one line" contains config/x86_64.config "### Applications ###"
 check "config includes tcp-brutal" contains config/x86_64.config "CONFIG_PACKAGE_kmod-tcp-brutal=y"
 check "config includes nft-fullcone" contains config/x86_64.config "CONFIG_PACKAGE_kmod-nft-fullcone=y"
 check "config includes argon theme" contains config/x86_64.config "CONFIG_PACKAGE_luci-theme-argon=y"
