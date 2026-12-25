@@ -282,8 +282,10 @@ jobs:
           fi
           cp openwrt-25.12.json "$site/openwrt-25.12.json"
           printf 'api.tatalvpai.vip\n' > "$site/CNAME"
-          cp .github/pages/browse.css .github/pages/browse.js .github/pages/favicon.ico "$site/"
-          touch -r "$site/openwrt-25.12.json" "$site/browse.css" "$site/browse.js" "$site/favicon.ico"
+          # Listing CSS/JS are inlined into index.html; drop stale copies.
+          rm -f "$site/browse.css" "$site/browse.js"
+          cp .github/pages/favicon.ico "$site/"
+          touch -r "$site/openwrt-25.12.json" "$site/favicon.ico"
           : > "$site/.nojekyll"
           python3 .github/pages/make_index.py "$site" api.tatalvpai.vip api
           cd "$site"
