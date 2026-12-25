@@ -137,6 +137,15 @@ jobs:
       - name: Install firmware overlay
         run: |
           cp -a files/. openwrt/files/
+          # OTA build metadata: the index reuses this build_date so a
+          # device never offers its own release as an update.
+          ota_version="$(grep -oP 'VERSION_NUMBER\),\K[0-9][^)]*' openwrt/include/version.mk | head -n 1)"
+          ota_build_date="$(date +%s)"
+          echo "OTA_VERSION=$ota_version" >> "$GITHUB_ENV"
+          echo "OTA_BUILD_DATE=$ota_build_date" >> "$GITHUB_ENV"
+          mkdir -p openwrt/files/etc/ota
+          printf '{"dist": "ZeroWrt", "device": "x86_64", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
+            "$ota_version" "$ota_build_date" > openwrt/files/etc/ota/build.json
           mkdir -p openwrt/files/etc/apk/keys
           cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/
           find openwrt/files -type d -exec chmod 755 {} +
@@ -289,14 +298,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 scripts/ota-index.py upload "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" > ota.json
+          python3 scripts/ota-index.py upload "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" "$OTA_VERSION" "$OTA_BUILD_DATE" > openwrt-25.12.json
           site="$GITHUB_WORKSPACE/pages-site"
           if git clone -q --depth 1 --branch kmod "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site" 2>/dev/null; then
             echo "cloned existing Pages branch"
           else
             mkdir -p "$site"; git -C "$site" init -q -b kmod
           fi
-          cp ota.json "$site/ota.json"
+          cp openwrt-25.12.json "$site/openwrt-25.12.json"
           cp .github/pages/browse.css .github/pages/browse.js .github/pages/favicon.ico "$site/"
           : > "$site/.nojekyll"
           python3 .github/pages/make_index.py "$site"

@@ -1,9 +1,79 @@
 #!/usr/bin/env bash
-# Nikki stays out of the zerowrt feeds, so clone it at build time.
+# Packages outside the zerowrt feeds are swapped in at build time so the
+# feed repositories stay untouched; adapted from sbwml/r4s_build_script.
 set -euo pipefail
 
 openwrt_dir="${1:-openwrt}"
+mirror="https://init.cooluc.com"
 
+# Nikki stays out of the zerowrt feeds, so clone it at build time.
 git clone --depth 1 --branch main \
     https://github.com/nikkinikki-org/OpenWrt-nikki.git \
     "$openwrt_dir/package/nikki"
+
+# nginx: sbwml fork (newer, carries the zstd module upstream lacks).
+rm -rf "$openwrt_dir/feeds/packages/net/nginx"
+git clone --depth 1 --branch openwrt-25.12 \
+    https://github.com/sbwml/feeds_packages_net_nginx.git \
+    "$openwrt_dir/feeds/packages/net/nginx"
+sed -i 's/procd_set_param stdout 1/procd_set_param stdout 0/g;s/procd_set_param stderr 1/procd_set_param stderr 0/g' \
+    "$openwrt_dir/feeds/packages/net/nginx/files/nginx.init"
+
+# nginx ubus: LuCI fires many parallel requests, the default 2 is too few.
+sed -i 's/ubus_parallel_req 2/ubus_parallel_req 6/g' \
+    "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support"
+grep -q 'ubus_script_timeout' \
+    "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support" ||
+    sed -i '/ubus_parallel_req/a\        ubus_script_timeout 300;' \
+        "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support"
+
+# nginx config from the sbwml mirror; fail loud instead of shipping empty files.
+curl -fsSL "$mirror/openwrt/nginx/luci.locations" \
+    >"$openwrt_dir/feeds/packages/net/nginx/files-luci-support/luci.locations"
+curl -fsSL "$mirror/openwrt/nginx/uci.conf.template" \
+    >"$openwrt_dir/feeds/packages/net/nginx-util/files/uci.conf.template"
+sed -i '/\/etc\/nginx\/uci.conf.template/d' \
+    "$openwrt_dir/feeds/packages/net/nginx-util/Makefile"
+
+# LuCI collections serve through nginx, so uhttpd leaves the dependency chain.
+sed -i 's/+uhttpd /+luci-nginx /g' \
+    "$openwrt_dir/feeds/luci/collections/luci/Makefile" \
+    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+sed -i 's/+uhttpd-mod-ubus //' \
+    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+sed -i "s/+luci /+luci-nginx /g" \
+    "$openwrt_dir/feeds/luci/collections/luci-ssl-openssl/Makefile" \
+    "$openwrt_dir/feeds/luci/collections/luci-ssl/Makefile"
+sed -i 's/+uhttpd +uhttpd-mod-ubus /+luci-nginx /g' \
+    "$openwrt_dir/feeds/packages/net/wg-installer/Makefile"
+# Current luci-light lists one dependency per line, so drop the ubus line
+# and the now-dangling continuation backslash the patterns above miss.
+sed -i '/+uhttpd-mod-ubus/d' \
+    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+sed -i 's/+luci-nginx \\$/+luci-nginx/' \
+    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+sed -i 's/^\t+uhttpd \\$/\t+luci-nginx/' \
+    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+
+# uwsgi: longer timeouts and more workers for slow LuCI pages.
+for ini in "$openwrt_dir"/feeds/packages/net/uwsgi/files-luci-support/luci-*.ini; do
+    grep -q '^cgi-timeout' "$ini" || sed -i '$a cgi-timeout = 600' "$ini"
+done
+sed -i '/^limit-as/c\limit-as = 5000' \
+    "$openwrt_dir/feeds/packages/net/uwsgi/files-luci-support/luci-webui.ini"
+sed -i "s/procd_set_param stderr 1/procd_set_param stderr 0/g" \
+    "$openwrt_dir/feeds/packages/net/uwsgi/files/uwsgi.init"
+sed -i 's/^threads = 1/threads = 2/g' \
+    "$openwrt_dir/feeds/packages/net/uwsgi/files-luci-support/luci-webui.ini"
+sed -i 's/^processes = 3/processes = 4/g' \
+    "$openwrt_dir/feeds/packages/net/uwsgi/files-luci-support/luci-webui.ini"
+sed -i 's/^cheaper = 1/cheaper = 2/g' \
+    "$openwrt_dir/feeds/packages/net/uwsgi/files-luci-support/luci-webui.ini"
+sed -i 's/^cheaper-initial = 1/cheaper-initial = 2/g' \
+    "$openwrt_dir/feeds/packages/net/uwsgi/files-luci-support/luci-webui.ini"
+
+# rpcd: match the uwsgi timeout so slow calls are not cut at 30s.
+sed -i 's/option timeout 30/option timeout 60/g' \
+    "$openwrt_dir/package/system/rpcd/files/rpcd.config"
+sed -i 's#20) \* 1000#60) * 1000#g' \
+    "$openwrt_dir/feeds/luci/modules/luci-base/htdocs/luci-static/resources/rpc.js"

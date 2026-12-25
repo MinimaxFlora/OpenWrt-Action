@@ -383,7 +383,9 @@ check "cleanup rejects invalid input and missing token" cleanup_invalid_input_fa
 
 # AGENTS.md is whitelisted because it records the shared banner provenance.
 no_foreign_branding() {
+    # OTA dist metadata names the firmware ZeroWrt, like the reference repo.
     ! grep -rIn --exclude-dir=.git --exclude=run.sh --exclude=AGENTS.md \
+        --exclude=ota-index.py --exclude=build.yml \
         "ZeroWrt" . >/dev/null 2>&1
 }
 check "no foreign project branding remains" no_foreign_branding
@@ -425,6 +427,12 @@ check "first boot defaults argon to light mode" contains files/etc/uci-defaults/
 check "first boot only sets argon light mode" not_contains files/etc/uci-defaults/99-custom.sh "luci.main.mediaurlbase"
 check "first boot drops brutal theme default" not_contains files/etc/uci-defaults/99-custom.sh "brutal"
 check "first boot presets nikki routing" contains files/etc/uci-defaults/99-custom.sh "nikki.mixin.geoip_format='dat'"
+check "clone script swaps in sbwml nginx" contains scripts/clone-extra-packages.sh "sbwml/feeds_packages_net_nginx"
+check "config selects luci-nginx" contains config/x86_64.config "CONFIG_PACKAGE_luci-nginx=y"
+check "config selects nginx zstd module" contains config/x86_64.config "CONFIG_PACKAGE_nginx-mod-zstd=y"
+check "first boot configures nginx" contains files/etc/uci-defaults/99-custom.sh "nginx._lan.server_name='_lan'"
+check "first boot presets ota index" contains files/etc/uci-defaults/99-custom.sh "https://api.tatalvpai.vip/openwrt-25.12.json"
+check "ota index follows ZeroWrt schema" contains scripts/ota-index.py '"dist": "ZeroWrt"'
 check "feed key has a single source" contains .github/workflows/build.yml "cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/"
 
 kmod_published_fixture() {

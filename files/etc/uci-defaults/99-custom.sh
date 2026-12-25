@@ -64,8 +64,24 @@ if [ "$(uci -q get luci.diag.ping)" != "www.qq.com" ]; then
     uci commit luci
 fi
 
-# ota index
-uci set ota.config.api_url='https://api.tatalvpai.vip/ota.json'
-uci commit ota
+# nginx
+uci set nginx.global.uci_enable='true'
+uci del nginx._lan
+uci del nginx._redirect2ssl
+uci add nginx server
+uci rename nginx.@server[0]='_lan'
+uci set nginx._lan.server_name='_lan'
+uci add_list nginx._lan.listen='80 default_server'
+uci add_list nginx._lan.listen='[::]:80 default_server'
+#uci add_list nginx._lan.include='restrict_locally'
+uci add_list nginx._lan.include='conf.d/*.locations'
+uci set nginx._lan.access_log='off; # logd openwrt'
+uci commit nginx
+service nginx restart
+
+# ota index: never clobber a user-configured api_url on upgrade.
+[ -n "$(uci -q get ota.config.api_url)" ] ||
+    uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
+uci -q commit ota
 
 exit 0
