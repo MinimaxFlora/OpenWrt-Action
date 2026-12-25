@@ -11,11 +11,10 @@ Section comments use the one-line `### Title ###` form.
 
 ## Build overlay
 
-`scripts/prepare-config.sh` copies the diffconfig to `openwrt/.config`,
-appends build options, then runs `make defconfig`:
-
-Only `CONFIG_CCACHE=y` is appended (local builds may not want it).
-`CONFIG_DEVEL=y` and `CONFIG_BPF_TOOLCHAIN_HOST=y` (host LLVM instead of
+`scripts/prepare-config.sh` copies the diffconfig to `openwrt/.config`
+and runs `make defconfig`. Nothing is appended: `CONFIG_CCACHE`
+stays off (GHCR is the only cache, there is no ccache entry to
+restore), and `CONFIG_DEVEL=y` and `CONFIG_BPF_TOOLCHAIN_HOST=y` (host LLVM instead of
 compiling LLVM from source) live in the diffconfig itself, so nothing is
 appended twice.
 The fixed switches live in the diffconfig itself:

@@ -18,7 +18,6 @@ sudo apt-get install -y --no-install-recommends \
     bison \
     build-essential \
     bzip2 \
-    ccache \
     clang \
     cmake \
     cpio \

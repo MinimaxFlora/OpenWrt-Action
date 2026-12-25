@@ -30,7 +30,7 @@
 - Manual builds only: pushing code never compiles firmware; only the QC workflow runs automatically.
 - Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64 on an `ubuntu-26.04` runner with the 7.4 testing kernel. No inputs to set.
 - One diffconfig (`config/x86_64.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
-- ccache and download caches keyed by source commit and config hash, with a prefix fallback.
+- One cache only: the prebuilt tools/toolchain image on GHCR. No `actions/cache`, so no 10 GB repository cache limit to blow.
 - Every build publishes the `x86_64` release (tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
 - A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64` release.
 
@@ -67,7 +67,7 @@ The **Cleanup** workflow is manual only and defaults to dry-run, so the first ru
 
 ## How it works
 
-The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, restores caches, updates feeds, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the `x86_64` release, replacing the previous one. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
+The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, updates feeds, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the `x86_64` release, replacing the previous one. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
 
 ## Documentation
 

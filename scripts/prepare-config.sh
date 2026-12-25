@@ -16,9 +16,6 @@ fi
 
 cp "$config_file" "$source_dir/.config"
 
-# CCACHE stays out of the diffconfig: local builds may not want it.
-echo "CONFIG_CCACHE=y" >>"$source_dir/.config"
-
 make -C "$source_dir" defconfig
 
 # Assertions catch a silently dropped target before a multi-hour compile.

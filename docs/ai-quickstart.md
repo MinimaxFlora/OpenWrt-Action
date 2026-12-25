@@ -22,8 +22,8 @@ The x86 target defaults to kernel 6.18 and offers 7.4 as
 ## Build chain
 
 `free-disk` → checkout → `install-llvm` → `install-dependencies.sh` → clone
-source → ccache restore → `dl/` restore → feeds →
-`clone-extra-packages.sh` → GHCR toolchain restore → overlay →
+source → feeds → `clone-extra-packages.sh` → GHCR toolchain
+restore (the only cache) → overlay →
 `prepare-config.sh` → config assertions →
 `make download` → compile → `organize-firmware.sh` → kmod collect and
 conditional publish → artifact upload → `release-notes.sh` → replace
@@ -77,17 +77,14 @@ the `x86_64` release. Details in
   `CONFIG_ALL_NONSHARED=y`.
 - Cleanup workflow inputs reach shell only through `env:`, never
   interpolated into `run:` scripts.
-- Three separate caches (see `architecture.md` "Caches"): Actions
-  ccache (`openwrt/.ccache`), Actions download cache (`openwrt/dl`,
-  `dl-v2` namespace, owns `dl/go-mod-cache`), and the GHCR toolchain
-  image (`build_dir`/`staging_dir`/`dl` excluding `dl/go-mod-cache`).
-  Never merge ccache and `dl/` back into one entry, never restore the
-  poisoned v1 `dl/` keys, never delete files recursively under `dl/`
-  (truncated-tarball cleanup is top-level `-maxdepth 1` only), and
-  never `rm -rf dl/go-mod-cache` as a routine workaround.
-  `toolchain.yml` restores no cache: rerunning it rebuilds and
-  republishes the GHCR image from scratch, and does not clean the
-  Actions cache entries.
+- GHCR is the only cache (see `architecture.md` "Cache"): never add
+  `actions/cache` steps back (old ccache/`dl/` entries blew the
+  10 GB repository limit and carried a corrupted go-mod-cache),
+  never delete files recursively under `dl/` (truncated-tarball
+  cleanup is top-level `-maxdepth 1` only), and never
+  `rm -rf dl/go-mod-cache` as a routine workaround. `CONFIG_CCACHE`
+  stays off. `toolchain.yml` restores no cache: rerunning it
+  rebuilds and republishes the GHCR image from scratch.
 - Comments are English only, one concise why-line. Preserve license headers.
 - All five READMEs change together, same section order, fully translated,
   one shared banner.

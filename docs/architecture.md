@@ -21,9 +21,6 @@ scripts/install-dependencies.sh  runner-native apt packages
 git clone zerowrt/zerowrt   depth 1, kernel-7.4, record SOURCE_SHA
         |
         v
-actions/cache@v6               openwrt/.ccache + openwrt/dl
-        |
-        v
 feeds update -a && feeds install -a
         |
         v
@@ -89,94 +86,39 @@ repository files do not exist on the runner before checkout. Both steps
 are adapted from sbwml/actions (MIT, Copyright (c) 2024 Bard); the LLVM
 tarball still comes from the sbwml/openwrt-llvm-toolchain releases.
 
-### Caches: three separate caches, do not merge or confuse them
+### Cache: GHCR only, no actions/cache
 
-There are three caches with different contents, owners, and lifetimes.
-The two `actions/cache@v6` steps look alike because they use the same
-action; they are not duplicates, and merging them back into one entry
-recreates the go-mod-cache poisoning described below. Only the GHCR
-chunk/layer method is adapted from smallprogram/OpenWrtAction; the
-ccache/`dl/` split is a local fix, not copied from there.
+There is exactly one cache: the GHCR image
+`ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest`, holding
+zstd chunks (image layers, adapted from smallprogram/OpenWrtAction)
+of `build_dir/`, `staging_dir/`, and `dl/` whole, `dl/go-mod-cache`
+included. `toolchain.yml` writes it; `build.yml` and `debug.yml`
+restore it after feeds and `clone-extra-packages.sh`, and fail fast
+if it is missing. Do not re-add `actions/cache` steps (ccache or
+download entries): they were removed on purpose. The repository
+Actions-cache limit is 10 GB total, and the old entries reached
+12.3 GB (three ~4.1 GB entries) and started evicting; a restored
+`dl/` entry also carried a go-mod-cache corrupted by a recursive
+small-file cleanup (see `pitfalls.md`). With GHCR only, package
+sources and Go modules not already in the toolchain image's `dl/`
+download fresh each build, and `CONFIG_CCACHE` stays off: that is
+the accepted trade-off, not an oversight to "fix" by adding cache
+steps back.
 
-| Cache | Stored where | Path restored | Contents | Written by |
-| --- | --- | --- | --- | --- |
-| ccache | GitHub Actions cache | `openwrt/.ccache` | Compiler cache only | `build.yml` / `debug.yml` post-job save |
-| download (`dl/`) | GitHub Actions cache | `openwrt/dl` | Source tarballs plus `dl/go-mod-cache` (Go module cache) | `build.yml` / `debug.yml` post-job save |
-| toolchain | GHCR image `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` | `build_dir/`, `staging_dir/`, `dl/` (excluding `dl/go-mod-cache`) | Prebuilt tools/toolchain so firmware builds skip that phase | Manual `toolchain.yml` only, via `scripts/cache-save.sh` |
-
-Restore order in `build.yml` and `debug.yml` is fixed: clone source,
-restore ccache, restore `dl/`, feeds, `clone-extra-packages.sh`, then
-restore the GHCR toolchain image. The GHCR archive is extracted over
-`dl/` last, which is exactly why `cache-save.sh` excludes
-`dl/go-mod-cache`: the Actions `dl/` entry owns the Go module cache,
-and a stale GHCR copy must never overwrite it. Do not reorder these
-steps or drop the exclusion without re-deriving this ownership.
-
-Key anatomy (identical in `build.yml` and `debug.yml`; keep them in
-sync or the two workflows stop sharing entries):
-
-```text
-ccache: x86-64-ccache-<SOURCE_REF>-<hash of config/x86_64.config>
-        restore prefix: x86-64-ccache-<SOURCE_REF>-
-dl/:    x86-64-dl-v2-<SOURCE_REF>-<hash of config/x86_64.config>
-        restore prefix: x86-64-dl-v2-<SOURCE_REF>-
-```
-
-There is deliberately no `<SOURCE_SHA>` in either key. The repository
-cache limit is 10 GB total, and with the SHA in the key every source
-push saved a brand-new multi-GB entry: three combined v1 entries
-reached 12.3 GB and GitHub started evicting. ccache is
-content-addressed and `dl/` tarballs are versioned by filename, so a
-stable key can only miss newly added files (they download/compile
-normally), never restore wrong ones. The config hash stays, so a
-package-set change still refreshes both entries via the restore
-prefix. Do not re-add the SHA, a run id, or a date to these keys.
-
-An exact key hit restores the same config and skips the post-job save. A restore-prefix hit (branch or config moved) warms the
-build from the newest entry in that namespace, and the post-job save
-then stores a fresh exact-key entry. The restore prefix must be a
-prefix of its own key namespace; a prefix from another namespace
-(such as the old combined `x86-64-<SOURCE_REF>-`) warms nothing.
-
-Why `dl-v2`: ccache and `dl/` used to be one combined entry. The
-download step then ran a recursive
-`find dl -type f -size -1024c -delete` meant to drop truncated
-tarballs, but `dl/go-mod-cache` legitimately holds thousands of small
-`.mod`/`.info`/`.ziphash`/source files, so every build deleted part
-of the Go module cache, the post-job save stored the corrupted cache,
-and the restore prefix brought it back next run. Go packages
-(docker-compose, yq, mosdns) then failed with missing module
-packages in full builds while `debug.yml` passed, because debug has
-no download-cleanup step. Deleting all of `dl/go-mod-cache` each
-build only hid this by re-downloading modules every time; it is not
-the fix and must not come back. The fix is three parts together:
-cleanup limited to `find dl -maxdepth 1 -type f -size -1024c -delete`
-(top-level tarballs only, never recurse), the `dl-v2` namespace so
-poisoned v1 entries are never restored again (the first v2 build is
-cold and re-downloads; that is expected), and ccache split into its
-own entry so abandoning `dl/` does not discard the compiler cache.
-If a cache is ever poisoned again, bump its namespace version the
-same way instead of reusing the old keys.
-
-The toolchain cache is independent of both Actions entries:
-`toolchain.yml` restores no cache at all (neither Actions cache nor
-the old GHCR image), so a manual run recompiles tools/toolchain from
-scratch and republishes a fresh GHCR image; restoring the old image
-would make the run a near no-op and keep republishing the stale
-`dl/` it exists to replace. Rerunning `toolchain.yml` therefore does
-not clean the Actions ccache/`dl/` entries, and bumping `dl-v2` does
-not rebuild the toolchain. Rerun the toolchain workflow when the
-source toolchain, gcc version, or config changes, or when a clean
-GHCR cache is wanted; `build.yml`/`debug.yml` fail fast if the image
-is missing instead of silently compiling the toolchain.
+`toolchain.yml` restores no cache at all, so a manual run recompiles
+tools/toolchain from scratch and republishes a fresh GHCR image;
+restoring the old image would make the run a near no-op and keep
+republishing the stale `dl/` it exists to replace. Rerun the
+toolchain workflow when the source toolchain, gcc version, or config
+changes, or when a clean GHCR cache is wanted.
 
 ### Config
 
 `config/x86_64.config` is a minimal diffconfig and holds the fixed
 switches (`CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`,
 `CONFIG_ALL_NONSHARED=y`, `CONFIG_DEVEL=y`,
-`CONFIG_BPF_TOOLCHAIN_HOST=y`). `prepare-config.sh` appends only
-`CONFIG_CCACHE=y`, runs `make defconfig`, then asserts
+`CONFIG_BPF_TOOLCHAIN_HOST=y`). `prepare-config.sh` appends nothing,
+runs `make defconfig`, then asserts
 `CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y`. Failing here costs
 seconds instead of hours.
 

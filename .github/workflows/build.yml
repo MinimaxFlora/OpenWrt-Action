@@ -101,29 +101,6 @@ jobs:
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
 
-      # No SOURCE_SHA in cache keys: the repo limit is 10 GB total and
-      # a SHA in the key saved a new multi-GB entry on every source
-      # push (3 entries = 12.3 GB). ccache is content-addressed and
-      # dl tarballs are versioned by filename, so a stable key only
-      # ever misses new files, never restores wrong ones. The config
-      # hash still refreshes both entries when the package set changes.
-      - name: Restore ccache
-        uses: actions/cache@v6
-        with:
-          path: openwrt/.ccache
-          key: x86-64-ccache-${{ env.SOURCE_REF }}-${{ hashFiles('config/x86_64.config') }}
-          restore-keys: |
-            x86-64-ccache-${{ env.SOURCE_REF }}-
-
-      # dl-v2: v1 caches hold a go-mod-cache whose small files were
-      # deleted by the old truncated-download cleanup; never restore them.
-      - name: Restore download cache
-        uses: actions/cache@v6
-        with:
-          path: openwrt/dl
-          key: x86-64-dl-v2-${{ env.SOURCE_REF }}-${{ hashFiles('config/x86_64.config') }}
-          restore-keys: |
-            x86-64-dl-v2-${{ env.SOURCE_REF }}-
 
       - name: Update and install feeds
         working-directory: openwrt

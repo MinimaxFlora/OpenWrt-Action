@@ -56,41 +56,39 @@ Wrong fixes that were tried or proposed, do not repeat them:
   by re-downloading modules every build, loses the cache benefit, and
   the corrupted tree can still be saved back. It is a workaround, not
   a fix.
-- Rebuilding the GHCR toolchain cache alone. The GHCR image holds
-  tools/toolchain `dl/`; the poisoned go-mod-cache lived in the
-  Actions `dl/` entry. Rebuilding one cache does not clean the other,
-  and with the recursive delete still present a fresh cache is
-  corrupted again on the next build.
+- Rebuilding the GHCR toolchain cache alone, back when the poisoned
+  go-mod-cache lived in a separate Actions `dl/` entry. Rebuilding
+  one cache does not clean the other, and with the recursive delete
+  still present a fresh cache is corrupted again on the next build.
 - Blaming the Go version. See the Go section below.
 
-Correct fix, all parts together: cleanup is top-level only
-(`find dl -maxdepth 1 -type f -size -1024c -delete`), the download
-cache namespace is `x86-64-dl-v2-...` so poisoned v1 entries are
-never restored, ccache is a separate entry so abandoning `dl/` does
-not discard it, and `scripts/cache-save.sh` excludes
-`dl/go-mod-cache` from the GHCR image so a stale copy cannot
-overwrite the Actions-owned one. If a cache is poisoned again, bump
-its namespace version; never reuse the old keys and never merge the
-ccache and `dl/` entries back into one. The first build on a new
-namespace is cold and re-downloads; that is expected, not a failure.
+Correct fix: cleanup is top-level only
+(`find dl -maxdepth 1 -type f -size -1024c -delete`), and the
+`actions/cache` ccache/`dl/` entries were removed entirely: GHCR is
+now the only cache, packing `dl/` whole (go-mod-cache included), so
+there is no restored entry left to poison itself cycle after cycle.
+Do not re-add `actions/cache` steps, and do not merge a compiler or
+download cache back in under a new name or namespace. Sources and
+Go modules absent from the toolchain image's `dl/` download fresh
+each build; that is the accepted trade-off.
 
-### Three caches that look alike (verified confusion)
+### Actions cache removed: 10 GB limit and look-alike steps (verified)
 
-`Restore ccache` and `Restore download cache` are both
-`actions/cache@v6` steps, but they cache different paths
-(`openwrt/.ccache` versus `openwrt/dl`), different contents, and
-different keys. The GHCR toolchain image is a third cache with a
-different owner and lifetime. Full table and restore order are in
-`architecture.md` "Caches". Only the GHCR chunk/layer method comes
-from smallprogram/OpenWrtAction; the ccache/`dl/` split is a local
-fix. Do not "simplify" them into one entry.
-
-Restore-prefix trap: a `restore-keys` prefix must be a prefix of its
-own key namespace. The old combined prefix `x86-64-<ref>-` matched
-nothing after the split, so ccache silently never warmed. When keys
-change, change the prefix in both `build.yml` and `debug.yml`, and
-keep the two workflows' keys and paths identical or they stop sharing
-entries and debug stops reproducing build conditions.
+`Restore ccache` and `Restore download cache` were both
+`actions/cache@v6` steps caching different paths
+(`openwrt/.ccache` versus `openwrt/dl`), which repeatedly confused
+maintainer and agents alike, on top of the poisoning above. GitHub
+also keeps at most 10 GB of Actions cache per repository and evicts
+least-recently-used entries beyond that: the old combined entry was
+about 4.1 GB with the source SHA in its key, so every source push
+saved a brand-new entry, three reached 12.3 GB, and the UI warned
+about eviction (2026-12-25). The entries were deleted by hand
+(`gh cache delete`) and the steps removed from `build.yml` and
+`debug.yml`; `CONFIG_CCACHE` stays off and the ccache apt package
+is gone. Only the GHCR chunk/layer method (from
+smallprogram/OpenWrtAction) remains. If a future change wants a
+second cache, it needs the maintainer's explicit approval and a
+size budget under the 10 GB limit, not a quiet re-add.
 
 ### Toolchain workflow restoring its own cache (verified, fixed)
 
@@ -100,26 +98,7 @@ publishing, so a manual "rebuild the cache" was a near no-op that
 republished the stale `dl/` it was meant to replace. It now restores
 no cache at all: a manual run recompiles tools/toolchain from
 scratch and publishes a fresh image. Do not re-add a restore step to
-"speed it up". Conversely, rerunning `toolchain.yml` does not clean
-the Actions ccache/`dl/` entries; those are separate.
-
-### Actions cache has a 10 GB total limit; SHA in the key blows it (verified, fixed)
-
-GitHub keeps at most 10 GB of Actions cache per repository and evicts
-least-recently-used entries beyond that. The old combined v1 entry was
-about 4.1 GB, and its key contained the source SHA, so every source
-push saved a brand-new 4.1 GB entry: three entries reached 12.3 GB
-and the UI warned about eviction (2026-12-25). The three v1 entries
-were deleted by hand (`gh cache delete`). The lasting fix is that
-neither the ccache key nor the `dl-v2` key contains the source SHA
-(or a run id or date): ccache is content-addressed and `dl/`
-tarballs are versioned by filename, so a stable key only ever misses
-new files, never restores wrong ones. The config hash remains in the
-key so a package-set change refreshes both entries through the
-restore prefix; an exact hit skips the post-job save entirely, so
-steady-state builds add no new entries. If the warning returns,
-check `gh cache list` first and delete stale namespaces instead of
-shrinking the caches blindly.
+"speed it up".
 
 ### Release assets have a 2 GB limit; GHCR does not (verified)
 
@@ -240,9 +219,9 @@ Config accumulated duplicate symbols (`kmod-sched-core`,
 `CONFIG_DEVEL`/`CONFIG_BPF_TOOLCHAIN_HOST` that the diffconfig
 already contained. defconfig deduplicates silently, so nothing
 failed, but duplicates hide which line is authoritative. Keep one
-line per symbol, append in `prepare-config.sh` only what must not
-live in the diffconfig (`CONFIG_CCACHE=y`), and let tests assert no
-duplicates return.
+line per symbol, append nothing in `prepare-config.sh` (the old
+`CONFIG_CCACHE=y` append went away with `actions/cache`), and let
+tests assert no duplicates return.
 
 ### Removing a package can remove its neighbours (verified)
 
@@ -525,8 +504,8 @@ from plausibility.
    not prove firmware compiles.
 3. For package fixes: clean-download test or debug-workflow pass.
 4. For config additions: symbol survives defconfig; package exists.
-5. For cache changes: keys and prefixes in sync across workflows;
-   no recursive deletes under `dl/`; no v1 keys.
+5. For cache changes: GHCR only, no `actions/cache` steps; no
+   recursive deletes under `dl/`.
 6. For release changes: no `~` in tags or asset names; default
    firmware names; cleanup still protects `x86_64` and `kmod-*`.
 7. Push once, batched, no empty commits. Trigger a build only on
