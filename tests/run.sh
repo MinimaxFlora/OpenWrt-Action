@@ -65,6 +65,8 @@ steps = build["jobs"]["build"]["steps"]
 publish = [step for step in steps if step.get("uses", "").startswith("softprops/")]
 assert len(publish) == 2
 assert publish[0]["with"]["tag_name"] == "${{ env.KMOD_TAG }}"
+assert publish[0]["with"]["name"] == "${{ env.KMOD_TAG }}"
+assert publish[0]["with"]["files"] == "${{ env.KMOD_ARCHIVE }}"
 assert publish[0]["if"] == "steps.kmod.outputs.published != 'true'"
 assert publish[1]["with"]["tag_name"] == "x86_64"
 assert publish[1]["with"]["name"] == "x86_64"
@@ -141,6 +143,14 @@ check "LLVM tarball is clang 23.0.1" contains .github/workflows/build.yml "sbwml
 check "build never uses the noble-based setup action" not_contains .github/workflows/build.yml "openwrt-build-setup"
 check "all YAML and JSON files parse" yaml_parse_all
 
+config_no_duplicates() {
+    local dupes
+    dupes="$(grep -E '^(# )?CONFIG_[A-Za-z0-9_-]+(=| is not set)' \
+        config/x86_64.config |
+        sed -E 's/^# //; s/(=.*| is not set)$//' | sort | uniq -d)"
+    [[ -z "$dupes" ]]
+}
+check "config has no duplicate symbols" config_no_duplicates
 check "config selects x86 target" contains config/x86_64.config "CONFIG_TARGET_x86=y"
 check "config selects x86_64 target" contains config/x86_64.config "CONFIG_TARGET_x86_64=y"
 check "config selects generic device" contains config/x86_64.config "CONFIG_TARGET_x86_64_DEVICE_generic=y"
@@ -191,9 +201,10 @@ check "banner image exists and is non-empty" test -s assets/banner.jpg
 
 scripts_syntax() {
     local script
-    for script in scripts/*.sh tests/*.sh; do
+    for script in scripts/*.sh tests/*.sh scripts/kmod-sign; do
         bash -n "$script" || return 1
     done
+    sh -n files/etc/uci-defaults/99-custom.sh
 }
 check "all shell scripts pass bash -n" scripts_syntax
 
@@ -391,10 +402,15 @@ kmod_collect_fixture() {
         "$tmp_dir/kmod-env" || return 1
     grep -qx "KMOD_TAG=kmod-snapshot" \
         "$tmp_dir/kmod-env" || return 1
+    grep -qx "KMOD_ARCHIVE=x86_64-7.4-e280e3a6bd67c0301e839f6972c44dc1-r1.tar.gz" \
+        "$tmp_dir/kmod-env" || return 1
+    ! grep -q "KMOD_ARCHIVE=.*~" "$tmp_dir/kmod-env" || return 1
     test -f "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/kmod-foo-7.4.apk" || return 1
     ! test -e "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/Packages"
 }
 check "kmod-collect names folder by kernel vermagic" kmod_collect_fixture
+check "kmod archive name has no tilde version" not_contains .github/workflows/build.yml "x86_64-\$KMOD_VERSION"
+check "kmod release files use the dash archive name" not_contains .github/workflows/build.yml "x86_64-\${{ env.KMOD_VERSION }}"
 
 check "build restores GHCR cache" contains .github/workflows/build.yml "cache-restore.sh"
 check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cache-save.sh"

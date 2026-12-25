@@ -56,8 +56,9 @@ this repository; this file only pins the hard rules.
 
 ```sh
 bash tests/run.sh
-shellcheck scripts/*.sh tests/*.sh
-shfmt -i 4 -d scripts tests
+shellcheck scripts/*.sh tests/*.sh scripts/kmod-sign \
+    files/etc/uci-defaults/99-custom.sh
+shfmt -i 4 -d scripts tests files/etc/uci-defaults/99-custom.sh
 actionlint
 yamllint .github/ .yamllint.yml
 ```

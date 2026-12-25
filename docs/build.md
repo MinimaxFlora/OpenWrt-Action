@@ -19,7 +19,8 @@ runs QC.
 The same build also collects `bin/targets/x86/64/packages` as the
 kmod feed. When the exact kernel version folder (`7.4~<vermagic>-r1`)
 is not on the `kmod` branch yet, it signs the apk index with the
-`APK_PRIVATE_KEY` secret, uploads `x86_64-<kernel-version>.tar.gz` to
+`APK_PRIVATE_KEY` secret, uploads `x86_64-7.4-<vermagic>-r1.tar.gz`
+(the asset name replaces the tilde with a dash, like sbwml) to
 the fixed `kmod-snapshot` release, and publishes the folder to the
 accumulating `kmod` Pages branch at https://kmod.tatalvpai.vip/
 before the firmware release. An unchanged vermagic skips kmod

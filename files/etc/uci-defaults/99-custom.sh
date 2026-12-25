@@ -5,12 +5,12 @@ distfeeds=/etc/apk/repositories.d/distfeeds.list
 
 # kmod feed: the folder name is the exact kernel version.
 sed -i '/targets/d' "$distfeeds"
-echo "https://kmod.tatalvpai.vip/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb" >> "$distfeeds"
+echo "https://kmod.tatalvpai.vip/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb" >>"$distfeeds"
 
 # extra packages
 if [ -f "$distfeeds" ]; then
-    echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
-    echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >> "$distfeeds"
+    echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >>"$distfeeds"
+    echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >>"$distfeeds"
 fi
 
 # firewall software offloading

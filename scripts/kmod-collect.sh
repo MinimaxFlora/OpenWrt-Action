@@ -40,10 +40,16 @@ fi
 
 # A fixed tag keeps one kmod release instead of one per vermagic.
 kmod_tag="kmod-snapshot"
+# Release asset names use a dash like sbwml; a tilde fails the upload.
+kmod_archive="x86_64-${kmod_version//\~/-}.tar.gz"
 if [[ -n "${GITHUB_ENV:-}" ]]; then
-    echo "KMOD_VERSION=$kmod_version" >>"$GITHUB_ENV"
-    echo "KMOD_TAG=$kmod_tag" >>"$GITHUB_ENV"
+    {
+        echo "KMOD_VERSION=$kmod_version"
+        echo "KMOD_TAG=$kmod_tag"
+        echo "KMOD_ARCHIVE=$kmod_archive"
+    } >>"$GITHUB_ENV"
 fi
 echo "KMOD_VERSION=$kmod_version"
 echo "KMOD_TAG=$kmod_tag"
+echo "KMOD_ARCHIVE=$kmod_archive"
 echo "collected $count apk files into $dest"

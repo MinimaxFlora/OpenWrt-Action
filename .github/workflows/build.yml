@@ -172,7 +172,6 @@ jobs:
       - name: Organize firmware
         run: bash scripts/organize-firmware.sh openwrt upload
 
-
       - name: Collect kmods
         run: bash scripts/kmod-collect.sh openwrt kmod-feed
 
@@ -206,7 +205,7 @@ jobs:
 
       - name: Pack kmod archive
         if: steps.kmod.outputs.published != 'true'
-        run: tar -zcf "x86_64-$KMOD_VERSION.tar.gz" -C kmod-feed "$KMOD_VERSION"
+        run: tar -zcf "$KMOD_ARCHIVE" -C kmod-feed "$KMOD_VERSION"
 
       # The fixed kmod-snapshot tag is replaced so releases never accumulate.
       - name: Remove previous kmod release
@@ -225,7 +224,7 @@ jobs:
             Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
             Source commit: ${{ env.SOURCE_SHA }}
             Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb
-          files: x86_64-${{ env.KMOD_VERSION }}.tar.gz
+          files: ${{ env.KMOD_ARCHIVE }}
 
       # Old kernel folders stay: routers on older firmware still need them.
       - name: Publish kmod feed to Pages branch

@@ -41,11 +41,13 @@ jobs:
 
       - name: Shell syntax and shellcheck
         run: |
-          bash -n scripts/*.sh tests/*.sh
-          shellcheck scripts/*.sh tests/*.sh
+          bash -n scripts/*.sh tests/*.sh scripts/kmod-sign
+          sh -n files/etc/uci-defaults/99-custom.sh
+          shellcheck scripts/*.sh tests/*.sh scripts/kmod-sign \
+            files/etc/uci-defaults/99-custom.sh
 
       - name: Shell formatting
-        run: shfmt -i 4 -d scripts tests
+        run: shfmt -i 4 -d scripts tests files/etc/uci-defaults/99-custom.sh
 
       - name: Workflow lint
         run: actionlint
