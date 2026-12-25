@@ -282,3 +282,27 @@ jobs:
           name: x86_64
           body_path: release-notes.md
           files: upload/*
+
+      # OTA index lives on the Pages branch beside the kmod feed.
+      - name: Publish OTA index to Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ota-index.py upload "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" > ota.json
+          site="$GITHUB_WORKSPACE/pages-site"
+          if git clone -q --depth 1 --branch kmod "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site" 2>/dev/null; then
+            echo "cloned existing Pages branch"
+          else
+            mkdir -p "$site"; git -C "$site" init -q -b kmod
+          fi
+          cp ota.json "$site/ota.json"
+          cp .github/pages/browse.css .github/pages/browse.js .github/pages/favicon.ico "$site/"
+          : > "$site/.nojekyll"
+          python3 .github/pages/make_index.py "$site"
+          cd "$site"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "ota: update index" || echo "index unchanged"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kmod

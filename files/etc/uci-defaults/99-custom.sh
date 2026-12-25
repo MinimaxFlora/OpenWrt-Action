@@ -64,4 +64,8 @@ if [ "$(uci -q get luci.diag.ping)" != "www.qq.com" ]; then
     uci commit luci
 fi
 
+# ota index
+uci set ota.config.api_url='https://api.tatalvpai.vip/ota.json'
+uci commit ota
+
 exit 0
