@@ -424,8 +424,13 @@ The inlined free-disk step mounts a merged volume on the workspace
 and clears `/opt`; it must run before checkout and before the LLVM
 install into `/opt/clang`. It cannot move into `scripts/` because
 repository files do not exist before checkout. The same inlined
-steps repeat in build/debug/toolchain workflows for that reason;
-that duplication is intentional, not redundancy.
+steps repeat in the build/toolchain workflows for that reason;
+that duplication is intentional, not redundancy. `debug.yml`
+intentionally has no free-disk step and no docker data-root move
+(maintainer decision, 2026-12-25): one package only needs the
+dependencies, LLVM, and the GHCR toolchain restore, so do not add
+the expansion back. If a debug run ever dies with `No space left
+on device`, report that evidence instead of silently re-adding it.
 
 ### Runner image and apt sources (verified)
 
@@ -454,7 +459,13 @@ package whose dependency chain needs `linux-7.4/.config` can fail
 in debug for a reason unrelated to the package (seen with
 docker-compose via gpio-button-hotplug); host tools need
 `host-compile` mode, and the make targets are `.../host/compile`
-and `.../host/clean`, not `host-compile`/`host-clean`; inputs reach
+and `.../host/clean`, not `host-compile`/`host-clean`. Feed packages
+live in the feed clone at `feeds/<feed>/<category>/<pkg>` (e.g.
+`feeds/packages/net/quickfile`) but their make target is the
+feeds-install symlink `package/feeds/<feed>/<pkg>` (e.g.
+`package/feeds/packages/quickfile/compile`); `scripts/debug-resolve.sh`
+accepts the bare name and both pasted path forms, so trigger debug
+with just `quickfile` instead of guessing a path. Inputs reach
 shell only through `env:`. A debug pass plus a full-build failure
 means the difference is environment: caches, download cleanup,
 parallelism, or stamps. Diff those before touching package code.

@@ -420,6 +420,8 @@ check "truncated cleanup never recurses into go-mod-cache" contains .github/work
 check "build keeps the go module cache" not_contains .github/workflows/build.yml "rm -rf dl/go-mod-cache"
 check "build has no actions cache" not_contains .github/workflows/build.yml "actions/cache"
 check "debug has no actions cache" not_contains .github/workflows/debug.yml "actions/cache"
+check "debug skips free-disk expansion" not_contains .github/workflows/debug.yml "Free disk space"
+check "debug skips docker data root move" not_contains .github/workflows/debug.yml "docker-setup.sh"
 check "toolchain has no actions cache" not_contains .github/workflows/toolchain.yml "actions/cache"
 check "prepare config does not enable ccache" not_contains scripts/prepare-config.sh "CONFIG_CCACHE"
 check "cache save packs dl whole" not_contains scripts/cache-save.sh "--exclude=dl/go-mod-cache"
@@ -500,14 +502,20 @@ debug_resolve_fixture() {
     local src="$tmp_dir/debug-src"
     mkdir -p "$src/package/feeds/packages/gn" \
         "$src/package/feeds/luci/luci-app-homeproxy" \
-        "$src/package/nikki/luci-app-nikki"
+        "$src/package/nikki/luci-app-nikki" \
+        "$src/package/feeds/packages/quickfile"
     touch "$src/package/feeds/packages/gn/Makefile" \
         "$src/package/feeds/luci/luci-app-homeproxy/Makefile" \
-        "$src/package/nikki/luci-app-nikki/Makefile"
+        "$src/package/nikki/luci-app-nikki/Makefile" \
+        "$src/package/feeds/packages/quickfile/Makefile"
     [[ "$(bash scripts/debug-resolve.sh "$src" gn host-compile)" == "package/feeds/packages/gn/host/compile" ]] || return 1
     [[ "$(bash scripts/debug-resolve.sh "$src" luci-app-homeproxy compile)" == "package/feeds/luci/luci-app-homeproxy/compile" ]] || return 1
     [[ "$(bash scripts/debug-resolve.sh "$src" package/feeds/packages/gn/host/compile host-compile)" == "package/feeds/packages/gn/host/compile" ]] || return 1
     [[ "$(bash scripts/debug-resolve.sh "$src" package/feeds/packages/gn/host/clean host-compile)" == "package/feeds/packages/gn/host/compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" quickfile compile)" == "package/feeds/packages/quickfile/compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" feeds/packages/quickfile compile)" == "package/feeds/packages/quickfile/compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" feeds/packages/net/quickfile compile)" == "package/feeds/packages/quickfile/compile" ]] || return 1
+    [[ "$(bash scripts/debug-resolve.sh "$src" package/feeds/packages/quickfile/compile compile)" == "package/feeds/packages/quickfile/compile" ]] || return 1
     ! bash scripts/debug-resolve.sh "$src" missing-pkg compile >/dev/null 2>&1 || return 1
     ! bash scripts/debug-resolve.sh "$src" 'gn;rm' compile >/dev/null 2>&1
 }

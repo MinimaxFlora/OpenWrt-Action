@@ -153,8 +153,14 @@ kernel change does not republish; delete the folder from the
 
 ### Debug workflow
 
-`debug.yml` repeats the build environment, then verbose-builds one
-input package (`compile` or `host-compile`, cleaned first by default)
+`debug.yml` repeats the build environment without the free-disk
+expansion or the docker data-root move (one package does not need the
+merged volume; maintainer decision, 2026-12-25), then verbose-builds one
+input package (`compile` or `host-compile`, cleaned first by default).
+The input may be a bare name (`quickfile`), the feed-clone path
+(`feeds/packages/net/quickfile`), or the make-target path
+(`package/feeds/packages/quickfile`); `scripts/debug-resolve.sh`
+normalizes all three to the `package/feeds/...` symlink target.
 so the exact error line appears in minutes instead of after a full
 parallel build and its single-thread retry. Clean and compile failures
 do not fail the workflow: the outcome is written to the run summary and

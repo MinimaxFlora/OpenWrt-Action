@@ -24,6 +24,14 @@ package="${package%/clean}"
 package="${package%/host-clean}"
 package="${package%/}"
 
+# Feed clones live at feeds/<feed>/<category>/<pkg>, but make targets use the
+# feeds-install symlink at package/feeds/<feed>/<pkg>; accept both pasted forms.
+if [[ "$package" =~ ^feeds/([^/]+)/([^/]+)$ ]]; then
+    package="package/feeds/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+elif [[ "$package" =~ ^feeds/([^/]+)/[^/]+/([^/]+)$ ]]; then
+    package="package/feeds/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+fi
+
 candidates=()
 if [[ "$package" == */* ]]; then
     candidates=("$package")

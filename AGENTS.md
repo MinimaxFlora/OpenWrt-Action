@@ -41,8 +41,12 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   stays off. `toolchain.yml` restores no cache at all, so rerunning
   it rebuilds the GHCR image from scratch.
 - The manual `debug.yml` workflow verbose-builds one input package
-  (`compile` or `host-compile`) in the same environment; its inputs
-  reach shell only through `env:`.
+  (`compile` or `host-compile`) in the same environment, but without
+  the free-disk expansion or docker data-root move; do not add them
+  back. Its inputs reach shell only through `env:`, and
+  `scripts/debug-resolve.sh` accepts a bare name (`quickfile`), the
+  feed-clone path (`feeds/packages/net/quickfile`), or the make path
+  (`package/feeds/packages/quickfile`).
 - The build takes no inputs: it always clones the `kernel-7.4` branch of
   zerowrt/zerowrt and always publishes the `x86_64` release (tag and
   name), replacing the previous one. `config/x86_64.config` is the single

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: "Package name or path, e.g. gn or luci-app-homeproxy"
+        description: "Package name or path, e.g. quickfile or package/feeds/packages/quickfile"
         required: true
         type: string
       mode:
@@ -36,61 +36,10 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     steps:
-      # Adapted from sbwml/actions free-disk (MIT, Copyright (c) 2024 Bard); inlined because it must run before checkout.
-      - name: Free disk space
-        env:
-          BUILD_MOUNT_PATH: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          free -h
-          df -Th / /mnt
-          sudo mkdir -p "$BUILD_MOUNT_PATH"
-          sudo find /opt -mindepth 1 -maxdepth 1 ! -name "*runner*" -exec rm -rf {} \;
-          sudo rm -rf /usr/local/lib/android \
-            /usr/lib/google-cloud-sdk \
-            /usr/lib/jvm \
-            /usr/lib/{clang-16,clang-17,llvm-16,llvm-17} \
-            /usr/local/aws* \
-            /usr/local/julia* \
-            /usr/local/share/{chromium,powershell,vcpkg} \
-            /usr/share/dotnet \
-            /usr/share/swift
-          sudo swapoff -a
-          sudo rm -f /swapfile
-          echo "::group::Create SWAP"
-          sudo dd if=/dev/zero of=/mnt/swapfile bs=1G count=8
-          sudo chmod 600 /mnt/swapfile
-          sudo mkswap /mnt/swapfile
-          sudo swapon /mnt/swapfile
-          echo "::endgroup::"
-          root_dev="$(df / | awk 'NR==2 {print $1}')"
-          mnt_dev="$(df /mnt | awk 'NR==2 {print $1}')"
-          if [[ "$root_dev" != "$mnt_dev" ]]; then
-            echo "::group::Create Volume Group"
-            avail_gb() { df --output=avail -BG "$1" | tail -1 | tr -dc '0-9'; }
-            mnt_size=$(( $(avail_gb /mnt) - 8 ))
-            root_size=$(( $(avail_gb /) - 2 ))
-            sudo truncate -s "${mnt_size}G" /mnt/mnt.img
-            sudo truncate -s "${root_size}G" /root.img
-            sudo losetup /dev/loop6 /mnt/mnt.img
-            sudo losetup /dev/loop7 /root.img
-            sudo pvcreate /dev/loop6
-            sudo pvcreate /dev/loop7
-            sudo vgcreate github /dev/loop6 /dev/loop7
-            sudo lvcreate -n runner -l 100%FREE github
-            sudo mkfs.xfs /dev/mapper/github-runner
-            sudo mount /dev/mapper/github-runner "$BUILD_MOUNT_PATH"
-            echo "::endgroup::"
-          fi
-          sudo chown -R runner:runner "$BUILD_MOUNT_PATH"
-          sudo sysctl -w vm.drop_caches=3
-          free -h
-          df -Th
-
       - name: Check out this repository
         uses: actions/checkout@v7
 
-      # Adapted from sbwml/actions install-llvm (MIT, Copyright (c) 2024 Bard); after free-disk because that clears /opt.
+      # Adapted from sbwml/actions install-llvm (MIT, Copyright (c) 2024 Bard); debug skips free-disk, one package needs no merged volume.
       - name: Install LLVM
         run: |
           set -euo pipefail
@@ -123,9 +72,6 @@ jobs:
 
       - name: Clone extra packages
         run: bash scripts/clone-extra-packages.sh openwrt
-
-      - name: Set up docker data root
-        run: bash scripts/docker-setup.sh "$GITHUB_WORKSPACE/docker-data"
 
       - name: Log in to GHCR
         env:
