@@ -433,6 +433,31 @@ check "build does not publish kmod pages" not_contains .github/workflows/build.y
 check "ota index publishes to the api branch" contains .github/workflows/build.yml "--branch api"
 check "api pages domain is fixed" contains .github/workflows/build.yml "api.tatalvpai.vip"
 check "pages workflow deploys the api branch" contains .github/workflows/pages.yml "ref: api"
+pages_index_fixture() {
+    local site="$tmp_dir/pages-site"
+    mkdir -p "$site"
+    echo '{}' >"$site/openwrt-25.12.json"
+    echo css >"$site/browse.css"
+    echo js >"$site/browse.js"
+    : >"$site/.nojekyll"
+    echo api.tatalvpai.vip >"$site/CNAME"
+    echo ico >"$site/favicon.ico"
+    python3 .github/pages/make_index.py "$site" api.tatalvpai.vip api \
+        >/dev/null || return 1
+    grep -Fq 'href="openwrt-25.12.json"' "$site/index.html" || return 1
+    ! grep -Fq 'href="browse.css"' "$site/index.html" || return 1
+    ! grep -Fq 'href="browse.js"' "$site/index.html" || return 1
+    ! grep -Fq 'href=".nojekyll"' "$site/index.html" || return 1
+    ! grep -Fq 'href="CNAME"' "$site/index.html" || return 1
+    ! grep -Fq 'href="favicon.ico"' "$site/index.html" || return 1
+    grep -Fq '<style>' "$site/index.html" || return 1
+    grep -Fq '<script>' "$site/index.html" || return 1
+    grep -Fq 'href="/favicon.ico"' "$site/index.html"
+}
+check "pages index hides listing assets but inlines css and js" pages_index_fixture
+check "api site does not copy listing css" not_contains .github/workflows/build.yml "pages/browse.css"
+check "api site does not copy listing js" not_contains .github/workflows/build.yml "pages/browse.js"
+check "api site drops stale listing assets" contains .github/workflows/build.yml "rm -f \"\$site/browse.css\" \"\$site/browse.js\""
 check "kmod published check targets openwrt_core" contains scripts/kmod-published.sh "MinimaxFlora/openwrt_core"
 check "build dispatches sync to openwrt_core" contains .github/workflows/build.yml "repository: MinimaxFlora/openwrt_core"
 check "dispatch event type is sync" contains .github/workflows/build.yml "event-type: sync"

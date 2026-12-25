@@ -156,7 +156,8 @@ def page(dir_path, url_path, site_root, domain="kmod.tatalvpai.vip", kind="kmod"
     entries = [
         n for n in sorted(os.listdir(dir_path), key=str.lower)
         if not n.startswith(".")
-        and n not in ("index.html", "CNAME", "favicon.ico")
+        and n not in ("index.html", "CNAME", "favicon.ico",
+                      "browse.css", "browse.js", ".nojekyll")
     ]
     dirs = [n for n in entries if os.path.isdir(os.path.join(dir_path, n))]
     files = [n for n in entries if not os.path.isdir(os.path.join(dir_path, n))]
