@@ -38,8 +38,8 @@ if [[ "$count" -eq 0 ]]; then
     exit 1
 fi
 
-# Git tags reject ~, so the release tag swaps it for a dash.
-kmod_tag="kmod-${kmod_version//\~/-}"
+# A fixed tag keeps one kmod release instead of one per vermagic.
+kmod_tag="kmod-snapshot"
 if [[ -n "${GITHUB_ENV:-}" ]]; then
     echo "KMOD_VERSION=$kmod_version" >>"$GITHUB_ENV"
     echo "KMOD_TAG=$kmod_tag" >>"$GITHUB_ENV"

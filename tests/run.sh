@@ -389,7 +389,7 @@ kmod_collect_fixture() {
         bash scripts/kmod-collect.sh "$src" "$out" >/dev/null || return 1
     grep -qx "KMOD_VERSION=7.4~e280e3a6bd67c0301e839f6972c44dc1-r1" \
         "$tmp_dir/kmod-env" || return 1
-    grep -qx "KMOD_TAG=kmod-7.4-e280e3a6bd67c0301e839f6972c44dc1-r1" \
+    grep -qx "KMOD_TAG=kmod-snapshot" \
         "$tmp_dir/kmod-env" || return 1
     test -f "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/kmod-foo-7.4.apk" || return 1
     ! test -e "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/Packages"

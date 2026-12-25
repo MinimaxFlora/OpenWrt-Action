@@ -113,7 +113,7 @@ accumulate. Firmware files keep their default build names
 Firmware and kmod come from the same compile, so `build.yml` collects
 the kmod feed after organizing firmware and checks the `kmod` branch
 for the exact vermagic folder. A new vermagic (or the first run, with
-no branch yet) signs and publishes the `kmod-<version>` release and
+no branch yet) signs and publishes the fixed `kmod-snapshot` release and
 the accumulating Pages branch before the firmware release, so the
 firmware never points at an unpublished feed. An unchanged vermagic
 skips signing and publishing entirely. The trade-off: adding a kmod

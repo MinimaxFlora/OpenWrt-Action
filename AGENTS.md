@@ -16,7 +16,7 @@ this repository; this file only pins the hard rules.
   and `debug.yml` restore it and fail fast if it is missing. Rerun the
   toolchain workflow when toolchain/gcc/config change.
 - `build.yml` also publishes signed kernel modules per exact kernel
-  version (`7.4~<vermagic>-r1` folders) to a `kmod-<version>` release
+  version (`7.4~<vermagic>-r1` folders) to the fixed `kmod-snapshot` release
   and the accumulating `kmod` Pages branch (kmod.tatalvpai.vip), but
   only when that vermagic folder is not published yet; old kernel
   folders are never deleted, and cleanup never prunes `x86_64` or

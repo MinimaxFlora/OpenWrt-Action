@@ -208,7 +208,7 @@ jobs:
         if: steps.kmod.outputs.published != 'true'
         run: tar -zcf "x86_64-$KMOD_VERSION.tar.gz" -C kmod-feed "$KMOD_VERSION"
 
-      # The per-version tag is replaced so rebuilds never accumulate.
+      # The fixed kmod-snapshot tag is replaced so releases never accumulate.
       - name: Remove previous kmod release
         if: steps.kmod.outputs.published != 'true'
         env:
