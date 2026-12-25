@@ -120,7 +120,7 @@ jobs:
           path: openwrt/.ccache
           key: x86-64-ccache-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
           restore-keys: |
-            x86-64-${{ env.SOURCE_REF }}-
+            x86-64-ccache-${{ env.SOURCE_REF }}-
 
       # dl-v2: v1 caches hold a go-mod-cache whose small files were
       # deleted by the old truncated-download cleanup; never restore them.

@@ -89,17 +89,77 @@ repository files do not exist on the runner before checkout. Both steps
 are adapted from sbwml/actions (MIT, Copyright (c) 2024 Bard); the LLVM
 tarball still comes from the sbwml/openwrt-llvm-toolchain releases.
 
-### Cache key
+### Caches: three separate caches, do not merge or confuse them
 
-ccache and `dl/` are separate cache entries. The `dl/` key is
-`x86-64-dl-v2-kernel-7.4-<source_sha>-<hash of config/x86_64.config>`
-with a `x86-64-dl-v2-kernel-7.4-` restore prefix; v2 exists because v1
-entries hold a `go-mod-cache` corrupted by a recursive
-truncated-download cleanup that deleted its small files, and they must
-never be restored again. Exact hits reuse the same source and config;
-prefix hits still warm ccache and `dl/` after the branch moves. The
-toolchain workflow restores no cache at all, so rerunning it rebuilds
-and republishes the GHCR cache from scratch.
+There are three caches with different contents, owners, and lifetimes.
+The two `actions/cache@v6` steps look alike because they use the same
+action; they are not duplicates, and merging them back into one entry
+recreates the go-mod-cache poisoning described below. Only the GHCR
+chunk/layer method is adapted from smallprogram/OpenWrtAction; the
+ccache/`dl/` split is a local fix, not copied from there.
+
+| Cache | Stored where | Path restored | Contents | Written by |
+| --- | --- | --- | --- | --- |
+| ccache | GitHub Actions cache | `openwrt/.ccache` | Compiler cache only | `build.yml` / `debug.yml` post-job save |
+| download (`dl/`) | GitHub Actions cache | `openwrt/dl` | Source tarballs plus `dl/go-mod-cache` (Go module cache) | `build.yml` / `debug.yml` post-job save |
+| toolchain | GHCR image `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` | `build_dir/`, `staging_dir/`, `dl/` (excluding `dl/go-mod-cache`) | Prebuilt tools/toolchain so firmware builds skip that phase | Manual `toolchain.yml` only, via `scripts/cache-save.sh` |
+
+Restore order in `build.yml` and `debug.yml` is fixed: clone source,
+restore ccache, restore `dl/`, feeds, `clone-extra-packages.sh`, then
+restore the GHCR toolchain image. The GHCR archive is extracted over
+`dl/` last, which is exactly why `cache-save.sh` excludes
+`dl/go-mod-cache`: the Actions `dl/` entry owns the Go module cache,
+and a stale GHCR copy must never overwrite it. Do not reorder these
+steps or drop the exclusion without re-deriving this ownership.
+
+Key anatomy (identical in `build.yml` and `debug.yml`; keep them in
+sync or the two workflows stop sharing entries):
+
+```text
+ccache: x86-64-ccache-<SOURCE_REF>-<SOURCE_SHA>-<hash of config/x86_64.config>
+        restore prefix: x86-64-ccache-<SOURCE_REF>-
+dl/:    x86-64-dl-v2-<SOURCE_REF>-<SOURCE_SHA>-<hash of config/x86_64.config>
+        restore prefix: x86-64-dl-v2-<SOURCE_REF>-
+```
+
+An exact key hit restores the same source and config and skips the
+post-job save. A restore-prefix hit (branch or config moved) warms the
+build from the newest entry in that namespace, and the post-job save
+then stores a fresh exact-key entry. The restore prefix must be a
+prefix of its own key namespace; a prefix from another namespace
+(such as the old combined `x86-64-<SOURCE_REF>-`) warms nothing.
+
+Why `dl-v2`: ccache and `dl/` used to be one combined entry. The
+download step then ran a recursive
+`find dl -type f -size -1024c -delete` meant to drop truncated
+tarballs, but `dl/go-mod-cache` legitimately holds thousands of small
+`.mod`/`.info`/`.ziphash`/source files, so every build deleted part
+of the Go module cache, the post-job save stored the corrupted cache,
+and the restore prefix brought it back next run. Go packages
+(docker-compose, yq, mosdns) then failed with missing module
+packages in full builds while `debug.yml` passed, because debug has
+no download-cleanup step. Deleting all of `dl/go-mod-cache` each
+build only hid this by re-downloading modules every time; it is not
+the fix and must not come back. The fix is three parts together:
+cleanup limited to `find dl -maxdepth 1 -type f -size -1024c -delete`
+(top-level tarballs only, never recurse), the `dl-v2` namespace so
+poisoned v1 entries are never restored again (the first v2 build is
+cold and re-downloads; that is expected), and ccache split into its
+own entry so abandoning `dl/` does not discard the compiler cache.
+If a cache is ever poisoned again, bump its namespace version the
+same way instead of reusing the old keys.
+
+The toolchain cache is independent of both Actions entries:
+`toolchain.yml` restores no cache at all (neither Actions cache nor
+the old GHCR image), so a manual run recompiles tools/toolchain from
+scratch and republishes a fresh GHCR image; restoring the old image
+would make the run a near no-op and keep republishing the stale
+`dl/` it exists to replace. Rerunning `toolchain.yml` therefore does
+not clean the Actions ccache/`dl/` entries, and bumping `dl-v2` does
+not rebuild the toolchain. Rerun the toolchain workflow when the
+source toolchain, gcc version, or config changes, or when a clean
+GHCR cache is wanted; `build.yml`/`debug.yml` fail fast if the image
+is missing instead of silently compiling the toolchain.
 
 ### Config
 

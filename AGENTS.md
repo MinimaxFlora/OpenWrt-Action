@@ -28,6 +28,20 @@ this repository; this file only pins the hard rules.
   folders are never deleted, and cleanup never prunes `x86_64` or
   `kmod-*` releases. Signing uses the `APK_PRIVATE_KEY` secret; the
   public key is `.github/keys/key-build.pem`.
+- Three separate caches, never merge or confuse them (details in
+  `docs/architecture.md` "Caches"): Actions ccache
+  (`openwrt/.ccache`, key `x86-64-ccache-...`), Actions download cache
+  (`openwrt/dl`, key `x86-64-dl-v2-...`, owns `dl/go-mod-cache`), and
+  the GHCR toolchain image above (`build_dir`/`staging_dir`/`dl`
+  excluding `dl/go-mod-cache`, restored after the Actions entries).
+  The `dl-v2` namespace exists because v1 entries hold a go-mod-cache
+  corrupted by a recursive small-file cleanup; never restore v1 keys,
+  never delete recursively under `dl/` (truncated-tarball cleanup is
+  `-maxdepth 1` top-level only), and never `rm -rf dl/go-mod-cache`
+  as a workaround. `build.yml` and `debug.yml` cache keys/paths must
+  stay identical. `toolchain.yml` restores no cache at all, so
+  rerunning it rebuilds the GHCR image from scratch and does not
+  clean the Actions entries.
 - The manual `debug.yml` workflow verbose-builds one input package
   (`compile` or `host-compile`) in the same environment; its inputs
   reach shell only through `env:`.

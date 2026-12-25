@@ -57,14 +57,19 @@ instead of cancelling each other.
    (inlined step; tarball from sbwml/openwrt-llvm-toolchain releases).
 3. Installs build dependencies with `scripts/install-dependencies.sh`.
 4. Clones the source and records `SOURCE_SHA`.
-5. Restores `openwrt/.ccache` and `openwrt/dl` from cache.
+5. Restores the two separate Actions cache entries: ccache
+   (`openwrt/.ccache`) and downloads (`openwrt/dl`, `dl-v2` namespace;
+   see `architecture.md` "Caches" for why they are split and why v1
+   `dl/` entries must never be restored).
 6. Updates and installs all feeds, then clones third-party packages
    that stay out of the zerowrt feeds (Nikki; Argon now lives in the zerowrt luci feed)
    into `openwrt/package/` with `scripts/clone-extra-packages.sh`.
-7. Pulls the GHCR cache image and restores `build_dir`/`staging_dir`/`dl`
+7. Pulls the GHCR toolchain cache image and restores
+   `build_dir`/`staging_dir`/`dl` over the Actions entries
    (`scripts/cache-restore.sh`, touching `staging_dir`/`tmp` timestamps
-   so make skips rebuilding the toolchain), then installs the `files/`
-   overlay.
+   so make skips rebuilding the toolchain). The image excludes
+   `dl/go-mod-cache`, which stays owned by the Actions `dl/` entry.
+   Then installs the `files/` overlay.
 8. Prepares and asserts the config (`scripts/prepare-config.sh`).
 9. Downloads package sources and deletes truncated top-level tarballs
    in `dl/` (never recursing into `dl/go-mod-cache`, whose small

@@ -420,6 +420,8 @@ check "toolchain rebuilds cache from scratch" not_contains .github/workflows/too
 check "truncated cleanup never recurses into go-mod-cache" contains .github/workflows/build.yml "find dl -maxdepth 1 -type f -size -1024c -delete"
 check "build keeps the go module cache" not_contains .github/workflows/build.yml "rm -rf dl/go-mod-cache"
 check "build dl cache is v2" contains .github/workflows/build.yml "x86-64-dl-v2-"
+check "build ccache restore prefix matches its key" contains .github/workflows/build.yml "x86-64-ccache-${{ env.SOURCE_REF }}-"
+check "debug ccache restore prefix matches its key" contains .github/workflows/debug.yml "x86-64-ccache-${{ env.SOURCE_REF }}-"
 check "debug dl cache is v2" contains .github/workflows/debug.yml "x86-64-dl-v2-"
 check "cache save excludes go-mod-cache" contains scripts/cache-save.sh "--exclude=dl/go-mod-cache"
 check "build signs kmod with secret" contains .github/workflows/build.yml "secrets.APK_PRIVATE_KEY"
