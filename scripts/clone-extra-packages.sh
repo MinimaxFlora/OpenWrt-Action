@@ -77,3 +77,17 @@ sed -i 's/option timeout 30/option timeout 60/g' \
     "$openwrt_dir/package/system/rpcd/files/rpcd.config"
 sed -i 's#20) \* 1000#60) * 1000#g' \
     "$openwrt_dir/feeds/luci/modules/luci-base/htdocs/luci-static/resources/rpc.js"
+
+# bash: root logs in with bash, colored prompt and /opt paths for docker.
+profile="$openwrt_dir/package/base-files/files/etc/profile"
+passwd="$openwrt_dir/package/base-files/files/etc/passwd"
+sed -i 's#\\u@\\h:\\w\\\$#\\[\\e[32;1m\\][\\u@\\h\\[\\e[0m\\] \\[\\033[01;34m\\]\\W\\[\\033[00m\\]\\[\\e[32;1m\\]]\\[\\e[0m\\]\\$#g' \
+    "$profile"
+grep -q '/opt/bin' "$profile" ||
+    sed -ri 's/(export PATH=")[^"]*/\1%PATH%:\/opt\/bin:\/opt\/sbin:\/opt\/usr\/bin:\/opt\/usr\/sbin/' \
+        "$profile"
+grep -q '^export TERM=' "$profile" ||
+    sed -i '/^export ENV=/i export TERM=xterm-color' "$profile"
+grep -q '^export HISTCONTROL=' "$profile" ||
+    sed -i '\#^export ENV=/etc/shinit#a export HISTCONTROL=ignoredups' "$profile"
+sed -i 's#/bin/ash#/bin/bash#g' "$passwd"
