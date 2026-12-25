@@ -81,3 +81,13 @@ grep -q '^export TERM=' "$profile" ||
 grep -q '^export HISTCONTROL=' "$profile" ||
     sed -i '\#^export ENV=/etc/shinit#a export HISTCONTROL=ignoredups' "$profile"
 sed -i 's#/bin/ash#/bin/bash#g' "$passwd"
+
+# TTYD: terminal belongs under System, and its log noise stays out of syslog.
+sed -i 's/services/system/g' \
+    "$openwrt_dir/feeds/luci/applications/luci-app-ttyd/root/usr/share/luci/menu.d/luci-app-ttyd.json"
+sed -i '3 a\\t\t"order": 50,' \
+    "$openwrt_dir/feeds/luci/applications/luci-app-ttyd/root/usr/share/luci/menu.d/luci-app-ttyd.json"
+sed -i 's/procd_set_param stdout 1/procd_set_param stdout 0/g' \
+    "$openwrt_dir/feeds/packages/utils/ttyd/files/ttyd.init"
+sed -i 's/procd_set_param stderr 1/procd_set_param stderr 0/g' \
+    "$openwrt_dir/feeds/packages/utils/ttyd/files/ttyd.init"
