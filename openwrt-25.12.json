@@ -1,0 +1,35 @@
+{
+  "schema": 2,
+  "generated": 1798190771,
+  "dist": "ZeroWrt",
+  "series": "25.12",
+  "version": "25.12.7",
+  "devices": {
+    "x86_64+bios": {
+      "version": "25.12.7",
+      "build_date": 1798182441,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/x86_64/zerowrt-x86-64-generic-squashfs-combined.img.gz",
+      "sha256": "59b8f4e937378b0ac8281daaae3b06db4a6127e11b99672e98618deda2ee7f98",
+      "size": 257200271,
+      "file": "zerowrt-x86-64-generic-squashfs-combined.img.gz",
+      "target": "x86/64",
+      "device": "x86_64+bios",
+      "label": "x86-64 (BIOS)",
+      "variant": "bios",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for x86-64 (BIOS)."
+    },
+    "x86_64+efi": {
+      "version": "25.12.7",
+      "build_date": 1798182441,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/x86_64/zerowrt-x86-64-generic-squashfs-combined-efi.img.gz",
+      "sha256": "8617e84d2f2e1b6173120c59096613fe7930e5c10e99d6fdbc23781b173fd8ce",
+      "size": 257399149,
+      "file": "zerowrt-x86-64-generic-squashfs-combined-efi.img.gz",
+      "target": "x86/64",
+      "device": "x86_64+efi",
+      "label": "x86-64 (UEFI)",
+      "variant": "efi",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for x86-64 (UEFI)."
+    }
+  }
+}
