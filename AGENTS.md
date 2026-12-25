@@ -1,7 +1,10 @@
 # AGENTS.md
 
 Read [`docs/ai-quickstart.md`](docs/ai-quickstart.md) first. It is the map for
-this repository; this file only pins the hard rules.
+this repository; this file only pins the hard rules. Before changing
+workflows, caches, config, feeds, or release publishing, also read
+[`docs/pitfalls.md`](docs/pitfalls.md) and do not repeat the traps
+recorded there; treat its hypothesis/unresolved entries as unproven.
 
 ## Hard rules
 

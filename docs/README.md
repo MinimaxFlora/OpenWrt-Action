@@ -11,6 +11,7 @@ These documents describe the pipeline for maintainers and contributors.
 | [`config.md`](config.md) | Diffconfig rules. |
 | [`release.md`](release.md) | Artifacts, release naming, and cleanup. |
 | [`troubleshooting.md`](troubleshooting.md) | Common failures and fixes. |
+| [`pitfalls.md`](pitfalls.md) | Known traps, proven root causes, and unverified hypotheses. Read before changing workflows, caches, config, or releases. |
 
 ## Maintenance rules
 

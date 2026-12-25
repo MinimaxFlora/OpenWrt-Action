@@ -4,6 +4,11 @@
 > Actions (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4
 > testing kernel, and publish the `x86_64` release. Pushing code must
 > never compile firmware.
+>
+> Before changing workflows, caches, config, feeds, or release
+> publishing, read [`pitfalls.md`](pitfalls.md): it records the
+> failures that already cost full builds, which root causes are
+> proven, and which are still hypotheses.
 
 ## What this is
 
