@@ -11,9 +11,11 @@ Then run **Actions → Build OpenWrt x86_64**, which pulls and restores
 that cache instead of compiling the toolchain again, and fails fast
 with a clear message if the cache image is missing. Rerun the
 toolchain workflow only when the source toolchain, gcc version, or
-config changes; stamp detection skips the re-upload when nothing
-changed, and `dl/` timestamps are backdated so make does not rebuild
-over fresh tarballs. Pushing code never compiles firmware; it only
+config changes. It never restores the old cache image: a manual run
+always recompiles tools and toolchain from scratch and republishes a
+fresh cache, so a stale or poisoned cache is replaced instead of
+carried forward. `dl/` timestamps are backdated so make does not
+rebuild over fresh tarballs. Pushing code never compiles firmware; it only
 runs QC.
 
 The same build also collects `bin/targets/x86/64/packages` as the
@@ -64,7 +66,9 @@ instead of cancelling each other.
    so make skips rebuilding the toolchain), then installs the `files/`
    overlay.
 8. Prepares and asserts the config (`scripts/prepare-config.sh`).
-9. Downloads package sources and deletes truncated files under `dl/`.
+9. Downloads package sources and deletes truncated top-level tarballs
+   in `dl/` (never recursing into `dl/go-mod-cache`, whose small
+   `.mod`/`.info`/source files are valid module-cache content).
 10. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure
    so the real error is visible in the log.
 11. Organizes firmware into `upload/`, publishes the kmod archive

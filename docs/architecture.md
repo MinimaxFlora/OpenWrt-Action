@@ -39,7 +39,7 @@ files/ overlay + feed key      first-boot defaults, forced 755/644 modes
 scripts/prepare-config.sh      diffconfig + defconfig + asserts
         |
         v
-make download                  then delete truncated files in dl/
+make download                  then delete truncated top-level dl/ tarballs
         |
         v
 make -j$(nproc) (parallel retry, then -j1 V=s)
@@ -91,10 +91,15 @@ tarball still comes from the sbwml/openwrt-llvm-toolchain releases.
 
 ### Cache key
 
-The cache key is
-`x86-64-kernel-7.4-<source_sha>-<hash of config/x86_64.config>` with a
-`x86-64-kernel-7.4-` restore prefix. Exact hits reuse the same source and
-config; prefix hits still warm ccache and `dl/` after the branch moves.
+ccache and `dl/` are separate cache entries. The `dl/` key is
+`x86-64-dl-v2-kernel-7.4-<source_sha>-<hash of config/x86_64.config>`
+with a `x86-64-dl-v2-kernel-7.4-` restore prefix; v2 exists because v1
+entries hold a `go-mod-cache` corrupted by a recursive
+truncated-download cleanup that deleted its small files, and they must
+never be restored again. Exact hits reuse the same source and config;
+prefix hits still warm ccache and `dl/` after the branch moves. The
+toolchain workflow restores no cache at all, so rerunning it rebuilds
+and republishes the GHCR cache from scratch.
 
 ### Config
 

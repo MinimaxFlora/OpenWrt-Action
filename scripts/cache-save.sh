@@ -49,7 +49,9 @@ work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
 
 # 5 GB chunks keep each GHCR layer under the registry blob limit.
-tar -I "zstd -T0 -10" -cf - -C "$source_dir" build_dir staging_dir dl |
+# go-mod-cache belongs to the actions/cache dl entry; packing a stale
+# copy here would overwrite it when the firmware build restores GHCR.
+tar -I "zstd -T0 -10" --exclude=dl/go-mod-cache -cf - -C "$source_dir" build_dir staging_dir dl |
     split -a 3 -d -b 5000M - "$work_dir/op_cache_raw_"
 
 # One chunk per layer so unchanged chunks dedupe across pushes.

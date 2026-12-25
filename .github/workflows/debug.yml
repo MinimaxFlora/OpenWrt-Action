@@ -114,15 +114,23 @@ jobs:
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
 
-      - name: Restore ccache and download cache
+      - name: Restore ccache
         uses: actions/cache@v6
         with:
-          path: |
-            openwrt/.ccache
-            openwrt/dl
-          key: x86-64-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
+          path: openwrt/.ccache
+          key: x86-64-ccache-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
           restore-keys: |
             x86-64-${{ env.SOURCE_REF }}-
+
+      # dl-v2: v1 caches hold a go-mod-cache whose small files were
+      # deleted by the old truncated-download cleanup; never restore them.
+      - name: Restore download cache
+        uses: actions/cache@v6
+        with:
+          path: openwrt/dl
+          key: x86-64-dl-v2-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
+          restore-keys: |
+            x86-64-dl-v2-${{ env.SOURCE_REF }}-
 
       - name: Update and install feeds
         working-directory: openwrt

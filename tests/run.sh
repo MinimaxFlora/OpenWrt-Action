@@ -416,6 +416,12 @@ check "kmod release files use the dash archive name" not_contains .github/workfl
 
 check "build restores GHCR cache" contains .github/workflows/build.yml "cache-restore.sh"
 check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cache-save.sh"
+check "toolchain rebuilds cache from scratch" not_contains .github/workflows/toolchain.yml "cache-restore.sh"
+check "truncated cleanup never recurses into go-mod-cache" contains .github/workflows/build.yml "find dl -maxdepth 1 -type f -size -1024c -delete"
+check "build keeps the go module cache" not_contains .github/workflows/build.yml "rm -rf dl/go-mod-cache"
+check "build dl cache is v2" contains .github/workflows/build.yml "x86-64-dl-v2-"
+check "debug dl cache is v2" contains .github/workflows/debug.yml "x86-64-dl-v2-"
+check "cache save excludes go-mod-cache" contains scripts/cache-save.sh "--exclude=dl/go-mod-cache"
 check "build signs kmod with secret" contains .github/workflows/build.yml "secrets.APK_PRIVATE_KEY"
 check "build leaves host CXX to packages" not_contains .github/workflows/build.yml "export CXX="
 check "debug leaves host CXX to packages" not_contains .github/workflows/debug.yml "export CXX="

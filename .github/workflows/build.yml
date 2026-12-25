@@ -101,15 +101,23 @@ jobs:
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
 
-      - name: Restore ccache and download cache
+      - name: Restore ccache
         uses: actions/cache@v6
         with:
-          path: |
-            openwrt/.ccache
-            openwrt/dl
-          key: x86-64-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
+          path: openwrt/.ccache
+          key: x86-64-ccache-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
           restore-keys: |
             x86-64-${{ env.SOURCE_REF }}-
+
+      # dl-v2: v1 caches hold a go-mod-cache whose small files were
+      # deleted by the old truncated-download cleanup; never restore them.
+      - name: Restore download cache
+        uses: actions/cache@v6
+        with:
+          path: openwrt/dl
+          key: x86-64-dl-v2-${{ env.SOURCE_REF }}-${{ env.SOURCE_SHA }}-${{ hashFiles('config/x86_64.config') }}
+          restore-keys: |
+            x86-64-dl-v2-${{ env.SOURCE_REF }}-
 
       - name: Update and install feeds
         working-directory: openwrt
@@ -161,14 +169,14 @@ jobs:
           grep -qx "CONFIG_TARGET_x86_64=y" openwrt/.config
           grep -qx "CONFIG_LINUX_7_4=y" openwrt/.config
 
-      # Tiny files in dl are truncated downloads that would poison the build.
-      # Restored go-mod-cache can miss module files and break Go packages.
+      # Tiny top-level files in dl are truncated tarballs. Never recurse:
+      # dl/go-mod-cache holds thousands of small .mod/.info/source files
+      # whose deletion corrupts the Go module cache.
       - name: Download sources
         working-directory: openwrt
         run: |
           make download -j"$(nproc)"
-          find dl -type f -size -1024c -delete
-          rm -rf dl/go-mod-cache
+          find dl -maxdepth 1 -type f -size -1024c -delete
 
       # A restrictive umask makes rootfs dirs 0770 and breaks ubusd startup.
       # Parallel races fail single packages; retry parallel before -j1.

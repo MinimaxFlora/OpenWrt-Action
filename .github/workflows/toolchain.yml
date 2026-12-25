@@ -109,10 +109,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
-      # Restoring the old cache makes an unchanged toolchain a near no-op.
-      - name: Restore GHCR cache
-        run: bash scripts/cache-restore.sh openwrt "$CACHE_IMAGE" --optional
-
+      # No cache restore here: this workflow exists to rebuild the cache
+      # from scratch. Restoring the old image would make the compile a
+      # near no-op, trip the stamp skip in cache-save.sh, and keep
+      # republishing the stale dl/ this run is meant to replace.
       - name: Update and install feeds
         working-directory: openwrt
         run: |
