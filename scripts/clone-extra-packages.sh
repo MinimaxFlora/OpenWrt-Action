@@ -35,25 +35,15 @@ curl -fsSL "$mirror/openwrt/nginx/uci.conf.template" \
 sed -i '/\/etc\/nginx\/uci.conf.template/d' \
     "$openwrt_dir/feeds/packages/net/nginx-util/Makefile"
 
-# LuCI collections serve through nginx, so uhttpd leaves the dependency chain.
-sed -i 's/+uhttpd /+luci-nginx /g' \
-    "$openwrt_dir/feeds/luci/collections/luci/Makefile" \
-    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
-sed -i 's/+uhttpd-mod-ubus //' \
-    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
-sed -i "s/+luci /+luci-nginx /g" \
-    "$openwrt_dir/feeds/luci/collections/luci-ssl-openssl/Makefile" \
-    "$openwrt_dir/feeds/luci/collections/luci-ssl/Makefile"
-sed -i 's/+uhttpd +uhttpd-mod-ubus /+luci-nginx /g' \
-    "$openwrt_dir/feeds/packages/net/wg-installer/Makefile"
-# Current luci-light lists one dependency per line, so drop the ubus line
-# and the now-dangling continuation backslash the patterns above miss.
-sed -i '/+uhttpd-mod-ubus/d' \
-    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
-sed -i 's/+luci-nginx \\$/+luci-nginx/' \
-    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+# LuCI collections serve through nginx, so uhttpd leaves the dependency
+# chain. Current luci-light lists one dependency per line; the sbwml
+# inline patterns (+uhttpd / +luci ) match nothing in this feed.
 sed -i 's/^\t+uhttpd \\$/\t+luci-nginx/' \
     "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+sed -i '/^\t+uhttpd-mod-ubus$/d' \
+    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+sed -i 's/+uhttpd +uhttpd-mod-ubus /+luci-nginx /g' \
+    "$openwrt_dir/feeds/packages/net/wg-installer/Makefile"
 
 # uwsgi: longer timeouts and more workers for slow LuCI pages.
 for ini in "$openwrt_dir"/feeds/packages/net/uwsgi/files-luci-support/luci-*.ini; do

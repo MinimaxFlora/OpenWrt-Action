@@ -5,13 +5,12 @@ distfeeds=/etc/apk/repositories.d/distfeeds.list
 
 # kmod feed: the folder name is the exact kernel version.
 sed -i '/targets/d' "$distfeeds"
-echo "https://kmod.tatalvpai.vip/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb" >>"$distfeeds"
-
-# extra packages
-if [ -f "$distfeeds" ]; then
-    echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >>"$distfeeds"
-    echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb" >>"$distfeeds"
-fi
+{
+    echo "https://kmod.tatalvpai.vip/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb"
+    # extra packages
+    echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
+    echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
+} >>"$distfeeds"
 
 # firewall software offloading
 uci set firewall.@defaults[0].flow_offloading='1'
@@ -41,7 +40,6 @@ uci set system.@system[0].zonename='Asia/Shanghai'
 # log level
 uci set system.@system[0].conloglevel='1'
 uci set system.@system[0].cronloglevel='9'
-uci commit system
 
 # zram
 mem_total=$(grep MemTotal /proc/meminfo | awk '{print $2}')
@@ -51,7 +49,7 @@ uci set system.@system[0].zram_comp_algo='lz4'
 uci commit system
 
 # docker mirror
-if [ -f /etc/config/dockerd ] && [ "$(grep -c daocloud.io /etc/config/dockerd)" -eq '0' ]; then
+if [ -f /etc/config/dockerd ] && ! grep -q daocloud.io /etc/config/dockerd; then
     uci add_list dockerd.globals.registry_mirrors="https://docker.m.daocloud.io"
     uci commit dockerd
 fi
@@ -73,7 +71,6 @@ uci rename nginx.@server[0]='_lan'
 uci set nginx._lan.server_name='_lan'
 uci add_list nginx._lan.listen='80 default_server'
 uci add_list nginx._lan.listen='[::]:80 default_server'
-#uci add_list nginx._lan.include='restrict_locally'
 uci add_list nginx._lan.include='conf.d/*.locations'
 uci set nginx._lan.access_log='off; # logd openwrt'
 uci commit nginx

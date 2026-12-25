@@ -16,12 +16,8 @@ fi
 
 cp "$config_file" "$source_dir/.config"
 
-# Host LLVM avoids compiling LLVM from source during the firmware build.
-{
-    echo "CONFIG_DEVEL=y"
-    echo "CONFIG_CCACHE=y"
-    echo "CONFIG_BPF_TOOLCHAIN_HOST=y"
-} >>"$source_dir/.config"
+# CCACHE stays out of the diffconfig: local builds may not want it.
+echo "CONFIG_CCACHE=y" >>"$source_dir/.config"
 
 make -C "$source_dir" defconfig
 

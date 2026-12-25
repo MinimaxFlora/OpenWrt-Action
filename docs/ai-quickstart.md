@@ -40,7 +40,7 @@ the `x86_64` release. Details in
 | `scripts/organize-firmware.sh` | Collect default-named artifacts, regenerate `sha256sums`. |
 | `scripts/release-notes.sh` | Generate traceable release notes. |
 | `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
-| `scripts/clone-extra-packages.sh` | Clone Nikki into `openwrt/package/nikki`. |
+| `scripts/clone-extra-packages.sh` | Clone Nikki, swap in sbwml nginx (uhttpd out of LuCI deps), uwsgi/rpcd timeouts, bash root shell. |
 | `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
 | `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
@@ -48,7 +48,7 @@ the `x86_64` release. Details in
 | `scripts/kmod-published.sh` | Check whether a vermagic folder is already in openwrt_core. |
 | `scripts/debug-resolve.sh` | Resolve a package name or path to its make target. |
 | `scripts/kmod-sign` | Sign kmod apk files and the packages.adb index. |
-| `files/` | Firmware overlay: 99-custom.sh first-boot defaults (feed key copied from `.github/keys/`). |
+| `files/` | Firmware overlay: 99-custom.sh first-boot defaults, sysctl tuning, root bashrc/profile (feed key copied from `.github/keys/`). |
 | `.github/pages/` | Directory-listing assets for the api site (shared with openwrt_core). |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
 | `assets/banner.jpg` | Single shared banner for all five READMEs. |

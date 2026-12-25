@@ -14,11 +14,10 @@ Section comments use the one-line `### Title ###` form.
 `scripts/prepare-config.sh` copies the diffconfig to `openwrt/.config`,
 appends build options, then runs `make defconfig`:
 
-| Appended symbol | Source | Why |
-| --- | --- | --- |
-| `CONFIG_DEVEL=y` | always | Enables developer options the switches depend on. |
-| `CONFIG_CCACHE=y` | always | Reuses the cached compiler output. |
-| `CONFIG_BPF_TOOLCHAIN_HOST=y` | always | Uses host LLVM instead of compiling LLVM from source. |
+Only `CONFIG_CCACHE=y` is appended (local builds may not want it).
+`CONFIG_DEVEL=y` and `CONFIG_BPF_TOOLCHAIN_HOST=y` (host LLVM instead of
+compiling LLVM from source) live in the diffconfig itself, so nothing is
+appended twice.
 The fixed switches live in the diffconfig itself:
 `CONFIG_TESTING_KERNEL=y` selects kernel 7.4 instead of the default 6.18,
 `CONFIG_ALL_KMODS=y` builds every kernel module as a package, and

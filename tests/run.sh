@@ -441,12 +441,13 @@ check "config selects nginx zstd module" contains config/x86_64.config "CONFIG_P
 check "first boot configures nginx" contains files/etc/uci-defaults/99-custom.sh "nginx._lan.server_name='_lan'"
 check "first boot presets ota index" contains files/etc/uci-defaults/99-custom.sh "https://api.tatalvpai.vip/openwrt-25.12.json"
 check "ota index follows ZeroWrt schema" contains scripts/ota-index.py '"dist": "ZeroWrt"'
-check "sysctl raises tcp syn backlog" contains files/etc/sysctl.d/10-default.conf "net.ipv4.tcp_max_syn_backlog=8192"
+check "sysctl raises tcp syn backlog" contains files/etc/sysctl.d/17-tcp-backlog.conf "net.ipv4.tcp_max_syn_backlog=8192"
 check "sysctl lowers vm swappiness" contains files/etc/sysctl.d/15-vm-swappiness.conf "vm.swappiness=5"
 check "sysctl raises udp buffers" contains files/etc/sysctl.d/16-udp-buffer-size.conf "net.core.rmem_max=7500000"
 check "root bashrc presets aliases" contains files/root/.bashrc "alias ll="
 check "root bash profile sources bashrc" contains files/root/.bash_profile ".bashrc"
 check "clone script switches root to bash" contains scripts/clone-extra-packages.sh "s#/bin/ash#/bin/bash#g"
+check "prepare-config does not duplicate diffconfig symbols" not_contains scripts/prepare-config.sh "CONFIG_DEVEL=y"
 check "config selects quickfile" contains config/x86_64.config "CONFIG_PACKAGE_luci-app-quickfile=y"
 check "feed key has a single source" contains .github/workflows/build.yml "cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/"
 

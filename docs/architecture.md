@@ -27,7 +27,7 @@ actions/cache@v6               openwrt/.ccache + openwrt/dl
 feeds update -a && feeds install -a
         |
         v
-scripts/clone-extra-packages.sh  Nikki into openwrt/package/nikki
+scripts/clone-extra-packages.sh  Nikki clone, sbwml nginx swap, bash root shell
         |
         v
 scripts/cache-restore.sh       GHCR toolchain cache (fail fast if missing)
@@ -42,7 +42,7 @@ scripts/prepare-config.sh      diffconfig + defconfig + asserts
 make download                  then delete truncated files in dl/
         |
         v
-make -j$(nproc) || make -j1 V=s
+make -j$(nproc) (parallel retry, then -j1 V=s)
         |
         v
 scripts/organize-firmware.sh   default-named files in upload/, fresh sha256sums
@@ -100,8 +100,9 @@ config; prefix hits still warm ccache and `dl/` after the branch moves.
 
 `config/x86_64.config` is a minimal diffconfig and holds the fixed
 switches (`CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`,
-`CONFIG_ALL_NONSHARED=y`). `prepare-config.sh` appends
-developer/ccache/host-BPF options, runs `make defconfig`, then asserts
+`CONFIG_ALL_NONSHARED=y`, `CONFIG_DEVEL=y`,
+`CONFIG_BPF_TOOLCHAIN_HOST=y`). `prepare-config.sh` appends only
+`CONFIG_CCACHE=y`, runs `make defconfig`, then asserts
 `CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y`. Failing here costs
 seconds instead of hours.
 

@@ -4,3 +4,7 @@ openwrt/
 *.img.gz
 *.manifest
 release-notes.md
+kmod-feed/
+pages-site/
+openwrt-25.12.json
+x86_64-*.tar.gz
