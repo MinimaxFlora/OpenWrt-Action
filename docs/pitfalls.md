@@ -405,15 +405,16 @@ a tree that may already be patched must be idempotent; test by
 running it twice. Root shell changes also carry lockout risk if
 the bash package breaks; failsafe mode does not use passwd.
 
-### sysctl overlay: increment, do not shadow (verified)
+### sysctl overlay: sbwml files verbatim (verified)
 
-sbwml's `10-default.conf` differs from the base-files original by
-one line (`tcp_max_syn_backlog=8192`). Copying the whole file into
-the overlay would shadow every future upstream change to it. Only
-the increment ships, as `17-tcp-backlog.conf`, alongside
-`15-vm-swappiness.conf` and `16-udp-buffer-size.conf`. When
-importing an overlay file, diff it against the source original
-first and ship only the delta.
+`files/etc/sysctl.d/` carries sbwml's `10-default.conf`,
+`15-vm-swappiness.conf`, and `16-udp-buffer-size.conf` byte for
+byte, header comments included, per the maintainer's decision.
+Do not trim them to a delta file (an earlier `17-tcp-backlog.conf`
+increment was rejected for differing from sbwml). The tradeoff is
+known: overlaying `10-default.conf` shadows future base-files
+changes to it, so re-diff it against sbwml and base-files when
+syncing upstream.
 
 ## Workflow mechanics
 
