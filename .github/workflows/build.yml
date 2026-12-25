@@ -235,6 +235,17 @@ jobs:
             Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb (synced by MinimaxFlora/openwrt_core from this release)
           files: ${{ env.KMOD_ARCHIVE }}
 
+      # Cross-repository dispatch needs a PAT; GITHUB_TOKEN stays in-repo.
+      # Failure must not block the firmware release: openwrt_core also
+      # polls hourly, so a missing WORKFLOW_TOKEN only delays the feed.
+      - name: Sync kernel modules
+        if: steps.kmod.outputs.published != 'true'
+        continue-on-error: true
+        uses: peter-evans/repository-dispatch@v4
+        with:
+          token: ${{ secrets.WORKFLOW_TOKEN }}
+          repository: MinimaxFlora/openwrt_core
+          event-type: sync
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v7

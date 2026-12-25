@@ -57,7 +57,8 @@ actions/upload-artifact@v7     14-day artifact
 release-notes.sh + delete old x86_64 release + publish x86_64 release
         |
         v
-OTA index -> api branch (api.tatalvpai.vip); kmod-snapshot -> openwrt_core
+OTA index -> api branch (api.tatalvpai.vip)
+kmod-snapshot -> repository_dispatch (sync) -> openwrt_core
 ```
 
 ## Design decisions
@@ -117,7 +118,14 @@ Firmware and kmod come from the same compile, so `build.yml` collects
 the kmod feed after organizing firmware and checks the `kmod` branch
 of `MinimaxFlora/openwrt_core` for the exact vermagic folder. A new
 vermagic (or the first run, with no folder yet) signs and publishes
-the fixed `kmod-snapshot` release before the firmware release;
+the fixed `kmod-snapshot` release before the firmware release, then
+sends a `repository_dispatch` event (`event-type: sync`, like sbwml)
+to `MinimaxFlora/openwrt_core` so its sync workflow runs immediately.
+Cross-repository dispatch cannot use `GITHUB_TOKEN`; it needs the
+`WORKFLOW_TOKEN` secret, a fine-grained PAT limited to `openwrt_core`
+with Contents read/write. The dispatch step is `continue-on-error`
+and `openwrt_core` also polls hourly, so a missing or expired token
+only delays the feed instead of blocking the firmware release.
 `openwrt_core` downloads that archive and serves the accumulating
 feed at kmod.tatalvpai.vip, keeping one Pages site per repository.
 This repository's Pages site is only the OTA API on the `api` branch

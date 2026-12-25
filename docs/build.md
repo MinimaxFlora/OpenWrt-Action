@@ -22,8 +22,12 @@ is not on the `kmod` branch of `MinimaxFlora/openwrt_core` yet, it
 signs the apk index with the `APK_PRIVATE_KEY` secret and uploads
 `x86_64-7.4-<vermagic>-r1.tar.gz` (the asset name replaces the tilde
 with a dash, like sbwml) to the fixed `kmod-snapshot` release before
-the firmware release; `openwrt_core` syncs that archive into the
-accumulating feed at https://kmod.tatalvpai.vip/. This repository's
+the firmware release and sends a `repository_dispatch` `sync` event
+to `MinimaxFlora/openwrt_core` (via the `WORKFLOW_TOKEN` secret, a
+fine-grained PAT with Contents read/write on that repository only);
+`openwrt_core` then syncs that archive into the accumulating feed at
+https://kmod.tatalvpai.vip/ right away, with an hourly poll as
+fallback if the dispatch fails. This repository's
 own Pages site only serves the OTA index at
 https://api.tatalvpai.vip/openwrt-25.12.json from the `api` branch.
 An unchanged vermagic skips kmod publishing. Kmod packages only install on a kernel with the identical
