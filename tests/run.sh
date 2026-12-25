@@ -423,6 +423,8 @@ check "build dl cache is v2" contains .github/workflows/build.yml "x86-64-dl-v2-
 check "build ccache restore prefix matches its key" contains .github/workflows/build.yml "x86-64-ccache-${{ env.SOURCE_REF }}-"
 check "debug ccache restore prefix matches its key" contains .github/workflows/debug.yml "x86-64-ccache-${{ env.SOURCE_REF }}-"
 check "debug dl cache is v2" contains .github/workflows/debug.yml "x86-64-dl-v2-"
+check "build cache keys carry no source sha" not_contains .github/workflows/build.yml 'SOURCE_SHA }}-'
+check "debug cache keys carry no source sha" not_contains .github/workflows/debug.yml 'SOURCE_SHA }}-'
 check "cache save excludes go-mod-cache" contains scripts/cache-save.sh "--exclude=dl/go-mod-cache"
 check "build signs kmod with secret" contains .github/workflows/build.yml "secrets.APK_PRIVATE_KEY"
 check "build leaves host CXX to packages" not_contains .github/workflows/build.yml "export CXX="

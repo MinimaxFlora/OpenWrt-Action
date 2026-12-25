@@ -116,14 +116,23 @@ Key anatomy (identical in `build.yml` and `debug.yml`; keep them in
 sync or the two workflows stop sharing entries):
 
 ```text
-ccache: x86-64-ccache-<SOURCE_REF>-<SOURCE_SHA>-<hash of config/x86_64.config>
+ccache: x86-64-ccache-<SOURCE_REF>-<hash of config/x86_64.config>
         restore prefix: x86-64-ccache-<SOURCE_REF>-
-dl/:    x86-64-dl-v2-<SOURCE_REF>-<SOURCE_SHA>-<hash of config/x86_64.config>
+dl/:    x86-64-dl-v2-<SOURCE_REF>-<hash of config/x86_64.config>
         restore prefix: x86-64-dl-v2-<SOURCE_REF>-
 ```
 
-An exact key hit restores the same source and config and skips the
-post-job save. A restore-prefix hit (branch or config moved) warms the
+There is deliberately no `<SOURCE_SHA>` in either key. The repository
+cache limit is 10 GB total, and with the SHA in the key every source
+push saved a brand-new multi-GB entry: three combined v1 entries
+reached 12.3 GB and GitHub started evicting. ccache is
+content-addressed and `dl/` tarballs are versioned by filename, so a
+stable key can only miss newly added files (they download/compile
+normally), never restore wrong ones. The config hash stays, so a
+package-set change still refreshes both entries via the restore
+prefix. Do not re-add the SHA, a run id, or a date to these keys.
+
+An exact key hit restores the same config and skips the post-job save. A restore-prefix hit (branch or config moved) warms the
 build from the newest entry in that namespace, and the post-job save
 then stores a fresh exact-key entry. The restore prefix must be a
 prefix of its own key namespace; a prefix from another namespace

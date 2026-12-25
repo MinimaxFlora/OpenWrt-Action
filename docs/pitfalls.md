@@ -103,6 +103,24 @@ scratch and publishes a fresh image. Do not re-add a restore step to
 "speed it up". Conversely, rerunning `toolchain.yml` does not clean
 the Actions ccache/`dl/` entries; those are separate.
 
+### Actions cache has a 10 GB total limit; SHA in the key blows it (verified, fixed)
+
+GitHub keeps at most 10 GB of Actions cache per repository and evicts
+least-recently-used entries beyond that. The old combined v1 entry was
+about 4.1 GB, and its key contained the source SHA, so every source
+push saved a brand-new 4.1 GB entry: three entries reached 12.3 GB
+and the UI warned about eviction (2026-12-25). The three v1 entries
+were deleted by hand (`gh cache delete`). The lasting fix is that
+neither the ccache key nor the `dl-v2` key contains the source SHA
+(or a run id or date): ccache is content-addressed and `dl/`
+tarballs are versioned by filename, so a stable key only ever misses
+new files, never restores wrong ones. The config hash remains in the
+key so a package-set change refreshes both entries through the
+restore prefix; an exact hit skips the post-job save entirely, so
+steady-state builds add no new entries. If the warning returns,
+check `gh cache list` first and delete stale namespaces instead of
+shrinking the caches blindly.
+
 ### Release assets have a 2 GB limit; GHCR does not (verified)
 
 The first toolchain-cache design packed `build_dir`/`staging_dir`/`dl`
