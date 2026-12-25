@@ -64,7 +64,7 @@ assert build["env"]["SOURCE_REF"] == "kernel-7.4"
 steps = build["jobs"]["build"]["steps"]
 publish = [step for step in steps if step.get("uses", "").startswith("softprops/")]
 assert len(publish) == 2
-assert publish[0]["with"]["tag_name"] == "kmod-${{ env.KMOD_VERSION }}"
+assert publish[0]["with"]["tag_name"] == "${{ env.KMOD_TAG }}"
 assert publish[0]["if"] == "steps.kmod.outputs.published != 'true'"
 assert publish[1]["with"]["tag_name"] == "x86_64"
 assert publish[1]["with"]["name"] == "x86_64"
@@ -388,6 +388,8 @@ kmod_collect_fixture() {
     GITHUB_ENV="$tmp_dir/kmod-env" \
         bash scripts/kmod-collect.sh "$src" "$out" >/dev/null || return 1
     grep -qx "KMOD_VERSION=7.4~e280e3a6bd67c0301e839f6972c44dc1-r1" \
+        "$tmp_dir/kmod-env" || return 1
+    grep -qx "KMOD_TAG=kmod-7.4-e280e3a6bd67c0301e839f6972c44dc1-r1" \
         "$tmp_dir/kmod-env" || return 1
     test -f "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/kmod-foo-7.4.apk" || return 1
     ! test -e "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/Packages"

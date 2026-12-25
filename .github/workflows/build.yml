@@ -213,14 +213,14 @@ jobs:
         if: steps.kmod.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release delete "kmod-$KMOD_VERSION" --yes --cleanup-tag || true
+        run: gh release delete "$KMOD_TAG" --yes --cleanup-tag || true
 
       - name: Publish kmod release
         if: steps.kmod.outputs.published != 'true'
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: kmod-${{ env.KMOD_VERSION }}
-          name: kmod-${{ env.KMOD_VERSION }}
+          tag_name: ${{ env.KMOD_TAG }}
+          name: ${{ env.KMOD_TAG }}
           body: |
             Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
             Source commit: ${{ env.SOURCE_SHA }}
