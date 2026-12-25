@@ -9,11 +9,12 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+~[0-9a-f]+-r[0-9]+$ ]]; then
     exit 1
 fi
 : "${GH_TOKEN:?GH_TOKEN is required}"
-: "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
+# The feed site lives in openwrt_core, not in this repository.
+kmod_repo="${KMOD_REPO:-MinimaxFlora/openwrt_core}"
 
-# The kmod branch is authoritative; Pages can lag behind a fresh publish.
+# The openwrt_core kmod branch is authoritative; Pages can lag behind it.
 output="$(gh api --silent \
-    "repos/$GITHUB_REPOSITORY/contents/$version/packages.adb?ref=kmod" 2>&1)"
+    "repos/$kmod_repo/contents/$version/packages.adb?ref=kmod" 2>&1)"
 status=$?
 if [[ "$status" -eq 0 ]]; then
     published=true

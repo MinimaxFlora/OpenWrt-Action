@@ -18,13 +18,15 @@ runs QC.
 
 The same build also collects `bin/targets/x86/64/packages` as the
 kmod feed. When the exact kernel version folder (`7.4~<vermagic>-r1`)
-is not on the `kmod` branch yet, it signs the apk index with the
-`APK_PRIVATE_KEY` secret, uploads `x86_64-7.4-<vermagic>-r1.tar.gz`
-(the asset name replaces the tilde with a dash, like sbwml) to
-the fixed `kmod-snapshot` release, and publishes the folder to the
-accumulating `kmod` Pages branch at https://kmod.tatalvpai.vip/
-before the firmware release. An unchanged vermagic skips kmod
-publishing. Kmod packages only install on a kernel with the identical
+is not on the `kmod` branch of `MinimaxFlora/openwrt_core` yet, it
+signs the apk index with the `APK_PRIVATE_KEY` secret and uploads
+`x86_64-7.4-<vermagic>-r1.tar.gz` (the asset name replaces the tilde
+with a dash, like sbwml) to the fixed `kmod-snapshot` release before
+the firmware release; `openwrt_core` syncs that archive into the
+accumulating feed at https://kmod.tatalvpai.vip/. This repository's
+own Pages site only serves the OTA index at
+https://api.tatalvpai.vip/openwrt-25.12.json from the `api` branch.
+An unchanged vermagic skips kmod publishing. Kmod packages only install on a kernel with the identical
 vermagic hash. The firmware overlay (`files/`) presets the public key
 and a first-boot script that writes the matching feed URL.
 
@@ -61,9 +63,10 @@ instead of cancelling each other.
 9. Downloads package sources and deletes truncated files under `dl/`.
 10. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure
    so the real error is visible in the log.
-11. Organizes firmware into `upload/`, publishes the kmod feed when the
-    vermagic is new, uploads the artifact, deletes the previous
-    `x86_64` release, and publishes the new `x86_64` release.
+11. Organizes firmware into `upload/`, publishes the kmod archive
+    when the vermagic is new, uploads the artifact, deletes the
+    previous `x86_64` release, publishes the new `x86_64` release,
+    and updates the OTA index on the `api` Pages branch.
 
 ## Local verification
 

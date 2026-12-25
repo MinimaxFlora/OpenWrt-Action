@@ -16,9 +16,12 @@ this repository; this file only pins the hard rules.
   and `debug.yml` restore it and fail fast if it is missing. Rerun the
   toolchain workflow when toolchain/gcc/config change.
 - `build.yml` also publishes signed kernel modules per exact kernel
-  version (`7.4~<vermagic>-r1` folders) to the fixed `kmod-snapshot` release
-  and the accumulating `kmod` Pages branch (kmod.tatalvpai.vip), but
-  only when that vermagic folder is not published yet; old kernel
+  version (`7.4~<vermagic>-r1` folders) to the fixed `kmod-snapshot`
+  release, but only when that vermagic folder is not yet on the
+  `kmod` branch of `MinimaxFlora/openwrt_core`; that repository syncs
+  the release archive into the kmod.tatalvpai.vip Pages feed, so this
+  repository must not publish a kmod Pages branch. Its own Pages site
+  is only the OTA API (`api` branch, api.tatalvpai.vip). Old kernel
   folders are never deleted, and cleanup never prunes `x86_64` or
   `kmod-*` releases. Signing uses the `APK_PRIVATE_KEY` secret; the
   public key is `.github/keys/key-build.pem`.

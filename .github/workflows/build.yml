@@ -1,4 +1,4 @@
-# One manual build publishes firmware and, on a new vermagic, the kmod feed.
+# One manual build publishes firmware, the OTA index, and kmods on a new vermagic.
 name: Build OpenWrt x86_64
 
 on:
@@ -232,38 +232,9 @@ jobs:
           body: |
             Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
             Source commit: ${{ env.SOURCE_SHA }}
-            Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb
+            Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb (synced by MinimaxFlora/openwrt_core from this release)
           files: ${{ env.KMOD_ARCHIVE }}
 
-      # Old kernel folders stay: routers on older firmware still need them.
-      - name: Publish kmod feed to Pages branch
-        if: steps.kmod.outputs.published != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          site="$GITHUB_WORKSPACE/kmod-site"
-          if git clone -q --depth 1 --branch kmod \
-              "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-              "$site" 2>/dev/null; then
-            echo "cloned existing kmod branch"
-          else
-            mkdir -p "$site"
-            git -C "$site" init -q -b kmod
-          fi
-          rm -rf "${site:?}/${KMOD_VERSION:?}"
-          cp -a "kmod-feed/$KMOD_VERSION" "$site/"
-          cp .github/keys/key-build.pem "$site/"
-          cp .github/pages/favicon.ico "$site/"
-          printf 'kmod.tatalvpai.vip\n' > "$site/CNAME"
-          : > "$site/.nojekyll"
-          python3 .github/pages/make_index.py "$site"
-          cd "$site"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "kmod: $KMOD_VERSION" || echo "feed unchanged"
-          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kmod
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v7
@@ -292,26 +263,28 @@ jobs:
           body_path: release-notes.md
           files: upload/*
 
-      # OTA index lives on the Pages branch beside the kmod feed.
-      - name: Publish OTA index to Pages branch
+      # This repository serves only the OTA API site; kmod Pages live in openwrt_core.
+      - name: Publish OTA index to api Pages branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 scripts/ota-index.py upload "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" "$OTA_VERSION" "$OTA_BUILD_DATE" > openwrt-25.12.json
           site="$GITHUB_WORKSPACE/pages-site"
-          if git clone -q --depth 1 --branch kmod "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site" 2>/dev/null; then
+          if git clone -q --depth 1 --branch api "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site" 2>/dev/null; then
             echo "cloned existing Pages branch"
           else
-            mkdir -p "$site"; git -C "$site" init -q -b kmod
+            mkdir -p "$site"; git -C "$site" init -q -b api
           fi
           cp openwrt-25.12.json "$site/openwrt-25.12.json"
+          printf 'api.tatalvpai.vip\n' > "$site/CNAME"
           cp .github/pages/browse.css .github/pages/browse.js .github/pages/favicon.ico "$site/"
+          touch -r "$site/openwrt-25.12.json" "$site/browse.css" "$site/browse.js" "$site/favicon.ico"
           : > "$site/.nojekyll"
-          python3 .github/pages/make_index.py "$site"
+          python3 .github/pages/make_index.py "$site" api.tatalvpai.vip api
           cd "$site"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "ota: update index" || echo "index unchanged"
-          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" kmod
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" api

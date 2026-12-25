@@ -55,6 +55,9 @@ actions/upload-artifact@v7     14-day artifact
         |
         v
 release-notes.sh + delete old x86_64 release + publish x86_64 release
+        |
+        v
+OTA index -> api branch (api.tatalvpai.vip); kmod-snapshot -> openwrt_core
 ```
 
 ## Design decisions
@@ -112,13 +115,16 @@ accumulate. Firmware files keep their default build names
 
 Firmware and kmod come from the same compile, so `build.yml` collects
 the kmod feed after organizing firmware and checks the `kmod` branch
-for the exact vermagic folder. A new vermagic (or the first run, with
-no branch yet) signs and publishes the fixed `kmod-snapshot` release and
-the accumulating Pages branch before the firmware release, so the
-firmware never points at an unpublished feed. An unchanged vermagic
-skips signing and publishing entirely. The trade-off: adding a kmod
-package without a kernel change does not republish; delete the folder
-from the `kmod` branch to force it.
+of `MinimaxFlora/openwrt_core` for the exact vermagic folder. A new
+vermagic (or the first run, with no folder yet) signs and publishes
+the fixed `kmod-snapshot` release before the firmware release;
+`openwrt_core` downloads that archive and serves the accumulating
+feed at kmod.tatalvpai.vip, keeping one Pages site per repository.
+This repository's Pages site is only the OTA API on the `api` branch
+(api.tatalvpai.vip). An unchanged vermagic skips signing and
+publishing entirely. The trade-off: adding a kmod package without a
+kernel change does not republish; delete the folder from the
+`openwrt_core` `kmod` branch to force it.
 
 ### Debug workflow
 

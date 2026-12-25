@@ -28,12 +28,12 @@ the `x86_64` release. Details in
 
 | Path | Role |
 | --- | --- |
-| `.github/workflows/build.yml` | Manual firmware build; publishes the kmod feed on a new vermagic. |
+| `.github/workflows/build.yml` | Manual firmware build; publishes kmod-snapshot on a new vermagic and the OTA api index. |
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
 | `.github/workflows/cleanup.yml` | Manual retention cleanup, dry-run by default. |
 | `.github/workflows/toolchain.yml` | Manual tools/toolchain prebuild into the GHCR cache image. |
 | `.github/workflows/debug.yml` | Manual verbose single-package build for error diagnosis. |
-| `.github/workflows/pages.yml` | Deploy the `kmod` branch to GitHub Pages. |
+| `.github/workflows/pages.yml` | Deploy the `api` branch (OTA index) to GitHub Pages. |
 | `config/x86_64.config` | Single diffconfig source for the firmware. |
 | `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
 | `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
@@ -45,11 +45,11 @@ the `x86_64` release. Details in
 | `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
 | `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder. |
-| `scripts/kmod-published.sh` | Check whether a vermagic folder is already on the `kmod` branch. |
+| `scripts/kmod-published.sh` | Check whether a vermagic folder is already in openwrt_core. |
 | `scripts/debug-resolve.sh` | Resolve a package name or path to its make target. |
 | `scripts/kmod-sign` | Sign kmod apk files and the packages.adb index. |
 | `files/` | Firmware overlay: 99-custom.sh first-boot defaults (feed key copied from `.github/keys/`). |
-| `.github/pages/` | Directory-listing assets for the kmod feed site. |
+| `.github/pages/` | Directory-listing assets for the api site (shared with openwrt_core). |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
 | `assets/banner.jpg` | Single shared banner for all five READMEs. |
 

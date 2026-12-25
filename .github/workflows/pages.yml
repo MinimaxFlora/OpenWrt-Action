@@ -1,5 +1,5 @@
-# Deploys the accumulated kmod branch to GitHub Pages.
-name: Deploy kmod feed to Pages
+# Deploys the accumulated api branch (OTA index) to GitHub Pages.
+name: Deploy api index to Pages
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy kmod feed
+    name: Deploy api index
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-26.04
     environment:
@@ -27,9 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: kmod
+          ref: api
 
-      # Enablement lets the first kmod publish create the Pages site.
+      # Enablement lets the first OTA publish create the Pages site.
       - uses: actions/configure-pages@v6
         with:
           enablement: true

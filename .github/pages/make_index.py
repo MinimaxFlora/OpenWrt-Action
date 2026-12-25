@@ -6,7 +6,7 @@ reproduces the markup/CSS of Caddy's file server browser
 (caddyserver/caddy: modules/caddyhttp/fileserver/browse.html), minus the parts
 that need a server (sort/limit/offset query handling).
 
-Usage: python3 make_index.py <site-root>
+Usage: python3 make_index.py <site-root> [domain] [kmod|api]
 """
 import html
 import os
@@ -93,31 +93,42 @@ EXTRA_CSS = """
 }
 """
 
-README_BLOCK = """			<div class="readme">
+def readme_block(domain, kind):
+    if kind == "api":
+        return """\t\t\t<div class="readme">
+\t\t\t\t<br>
+\t\t\t\t<h2>OTA 更新索引</h2>
+\t\t\t\t<hr />
+\t\t\t\t<br>luci-app-ota 在线更新索引：<font color="#e90">https://%s/openwrt-25.12.json</font><br><br><br>
+\t\t\t</div>""" % domain
+    return """			<div class="readme">
 				<br>
 				<h2>OpenWrt 内核模块源（kmod）</h2>
 				<hr />
 				<br>每个文件夹对应一个内核版本，文件夹名即内核包版本（含 vermagic hash），只有 hash 与固件内核完全一致才能安装。<br><br>
 				<br>1. 添加 apk 公钥：<br><br>
 				<div class="well code">
-					<font color="#dd4a68">wget</font> <font color="#e90">https://kmod.tatalvpai.vip/key-build.pem</font><br><br>
+					<font color="#dd4a68">wget</font> <font color="#e90">https://%s/key-build.pem</font><br><br>
 					<font color="#dd4a68">mv</font> <font color="#690">key-build.pem</font> /etc/apk/keys
 				</div>
 				<br>2. 添加与固件内核一致的 kmod 源：<br><br>
 				<div class="well code">
-					<font color="#dd4a68">echo</font> <font color="#690">"</font>https://kmod.tatalvpai.vip/$(awk '/^P:kernel$/{f=1} f&&/^V:/{print substr($0,3); exit}' /lib/apk/db/installed)/packages.adb<font color="#690">"</font> <font color="#905">&gt;&gt;</font> <font color="#e90">/etc/apk/repositories.d/customfeeds.list</font>
+					<font color="#dd4a68">echo</font> <font color="#690">"</font>https://%s/$(awk '/^P:kernel$/{f=1} f&&/^V:/{print substr($0,3); exit}' /lib/apk/db/installed)/packages.adb<font color="#690">"</font> <font color="#905">&gt;&gt;</font> <font color="#e90">/etc/apk/repositories.d/customfeeds.list</font>
 				</div>
 				<br>3. 更新 apk 软件源：<br><br>
 				<div class="well code">
 					<font color="#dd4a68">apk</font> update
 				</div>
 				<br>4. 现在可以在 LuCI 里搜索并安装内核模块。<br><br><br>
-			</div>"""
+			</div>""" % (domain, domain)
 
-FOOTER = """	<footer>
-		<a rel="noopener noreferrer" href="https://github.com/MinimaxFlora/OpenWrt-Action" target="_blank">GitHub</a> |
+
+def footer(kind):
+    repo = "openwrt_core" if kind == "kmod" else "OpenWrt-Action"
+    return """	<footer>
+		<a rel="noopener noreferrer" href="https://github.com/MinimaxFlora/%s" target="_blank">GitHub</a> |
 		Served by GitHub Pages
-	</footer>"""
+	</footer>""" % repo
 
 
 def human_size(n):
@@ -141,7 +152,7 @@ def iso_time(path):
     return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def page(dir_path, url_path, site_root):
+def page(dir_path, url_path, site_root, domain="kmod.tatalvpai.vip", kind="kmod"):
     entries = [
         n for n in sorted(os.listdir(dir_path), key=str.lower)
         if not n.startswith(".")
@@ -152,9 +163,9 @@ def page(dir_path, url_path, site_root):
     dirs.sort(key=str.lower)
     files.sort(key=str.lower)
 
-    title = os.path.basename(dir_path) or "kmod.tatalvpai.vip"
+    title = os.path.basename(dir_path) or domain
     if dir_path == site_root:
-        title = "kmod.tatalvpai.vip"
+        title = domain
 
     # breadcrumbs: /<kernel-version>/
     crumbs = [("", "/")]
@@ -317,8 +328,8 @@ def page(dir_path, url_path, site_root):
         "css": CSS,
         "extra": EXTRA_CSS,
         "crumbs": crumb_html,
-        "footer": FOOTER,
-        "readme": README_BLOCK if dir_path == site_root else "",
+        "footer": footer(kind),
+        "readme": readme_block(domain, kind) if dir_path == site_root else "",
         "ndirs": len(dirs),
         "dirword": "y" if len(dirs) == 1 else "ies",
         "nfiles": len(files),
@@ -332,13 +343,19 @@ def page(dir_path, url_path, site_root):
 
 def main():
     root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
+    domain = sys.argv[2] if len(sys.argv) > 2 else "kmod.tatalvpai.vip"
+    kind = sys.argv[3] if len(sys.argv) > 3 else "kmod"
+    if kind not in ("kmod", "api"):
+        raise SystemExit("error: kind must be kmod or api")
     count = 0
     for dirpath, dirnames, _ in os.walk(root):
+        # Never generate listings inside .git or other dot directories.
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
         dirnames.sort(key=str.lower)
         rel = os.path.relpath(dirpath, root)
         url = "/" if rel == "." else "/" + rel.replace(os.sep, "/") + "/"
         with open(os.path.join(dirpath, "index.html"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(page(dirpath, url, root))
+            f.write(page(dirpath, url, root, domain, kind))
         count += 1
     print("wrote %d listing pages under %s" % (count, root))
 
