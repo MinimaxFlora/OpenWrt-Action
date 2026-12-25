@@ -271,7 +271,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 scripts/ota-index.py upload "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" "$OTA_VERSION" "$OTA_BUILD_DATE" > openwrt-25.12.json
+          python3 scripts/ota-index.py upload \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" \
+            "$OTA_VERSION" "$OTA_BUILD_DATE" > openwrt-25.12.json
           site="$GITHUB_WORKSPACE/pages-site"
           if git clone -q --depth 1 --branch api "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site" 2>/dev/null; then
             echo "cloned existing Pages branch"
