@@ -183,6 +183,7 @@ check "kmod workflow is merged away" test ! -e .github/workflows/kmod.yml
 check "debug inputs reach shell through env" contains .github/workflows/debug.yml 'DEBUG_PACKAGE:'
 check "debug host clean uses host/clean target" contains .github/workflows/debug.yml '/host/clean'
 check "debug has no invalid host-clean target" not_contains .github/workflows/debug.yml 'host-clean'
+check "debug builds kernel tree before package" line_before .github/workflows/debug.yml "target/linux/compile" "name: Compile package verbosely"
 check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "name: Publish release"
 check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
 check "cleanup never prunes kmod releases" contains scripts/cleanup.sh 'startswith("kmod-")'

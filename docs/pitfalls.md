@@ -454,10 +454,14 @@ and remind the maintainer to revoke them after use.
 
 `debug.yml` builds one package verbosely in the build environment
 and does not fail the run on package errors, so the log artifact is
-always uploaded. Limits: it does not build the kernel first, so a
-package whose dependency chain needs `linux-7.4/.config` can fail
-in debug for a reason unrelated to the package (seen with
-docker-compose via gpio-button-hotplug); host tools need
+always uploaded. In `compile` mode it builds the kernel tree first
+(`make target/linux/compile`): kernel packages depend on
+`linux-7.4/.config` (`include/kernel.mk`), which only the kernel
+configure step creates — `target/linux/prepare` alone unpacks and
+patches but writes no `.config`, so kmod debug runs failed in the
+dependency chain (gpio-button-hotplug) whenever a kernel patch
+change invalidated the cached build dir. With a valid cache the
+step is a near no-op. Host tools need
 `host-compile` mode, and the make targets are `.../host/compile`
 and `.../host/clean`, not `host-compile`/`host-clean`. Feed packages
 live in the feed clone at `feeds/<feed>/<category>/<pkg>` (e.g.

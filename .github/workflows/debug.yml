@@ -101,6 +101,14 @@ jobs:
           echo "DEBUG_TARGET=$target" >> "$GITHUB_ENV"
           echo "target: $target"
 
+      # Kernel packages depend on linux-*/.config, which only the kernel build creates; prepare alone does not.
+      - name: Build kernel tree
+        if: inputs.mode == 'compile'
+        working-directory: openwrt
+        run: |
+          umask 022
+          make target/linux/compile -j"$(nproc)"
+
       # A failed clean must not hide the compile error this workflow exists to show.
       - name: Clean package
         id: clean
