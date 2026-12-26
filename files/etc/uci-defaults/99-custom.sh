@@ -31,6 +31,8 @@ uci set nikki.mixin.api_secret='1234567890'
 uci set nikki.@authentication[0].username='zerowrt'
 uci set nikki.@authentication[0].password='1234567890'
 uci set nikki.mixin.tun_device='zerowrt'
+# Drop nikki's init flag so its defaults script cannot randomize the secrets above.
+uci -q del nikki.config.init
 uci commit nikki
 
 # timezone
