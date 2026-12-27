@@ -1,9 +1,10 @@
 # AI quickstart
 
-> Goal: build `zerowrt/zerowrt` x86_64 firmware manually on GitHub
-> Actions (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4
-> testing kernel, and publish the `x86_64` release. Pushing code must
-> never compile firmware.
+> Goal: build `zerowrt/zerowrt` x86_64 and mediatek/filogic
+> (Ruijie RG-X60 New) firmware manually on GitHub Actions
+> (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4 testing
+> kernel, and publish the `x86_64` and `mediatek_filogic` releases.
+> Pushing code must never compile firmware.
 >
 > Before changing workflows, caches, config, feeds, or release
 > publishing, read [`pitfalls.md`](pitfalls.md): it records the
@@ -34,13 +35,18 @@ the `x86_64` release. Details in
 
 | Path | Role |
 | --- | --- |
-| `.github/workflows/build.yml` | Manual firmware build; publishes kmod-snapshot on a new vermagic and the OTA api index. |
+| `.github/workflows/build.yml` | Manual entry with device choice (x86_64 default / Ruijie X60 New). |
+| `.github/workflows/build-x86_64.yml` | Reusable x86_64 build; publishes kmod-snapshot on a new vermagic and the OTA api index. |
+| `.github/workflows/build-mediatek.yml` | Manual mediatek/filogic build; firmware release only, no kmod/OTA publishing. |
+| `.github/workflows/toolchain-mediatek.yml` | Manual mediatek tools/toolchain prebuild into its own GHCR cache image. |
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
 | `.github/workflows/cleanup.yml` | Manual retention cleanup, dry-run by default. |
-| `.github/workflows/toolchain.yml` | Manual tools/toolchain prebuild into the GHCR cache image. |
+| `.github/workflows/toolchain.yml` | Manual entry with device choice for toolchain prebuilds. |
+| `.github/workflows/toolchain-x86_64.yml` | Reusable x86_64 tools/toolchain prebuild into the GHCR cache image. |
 | `.github/workflows/debug.yml` | Manual verbose single-package build for error diagnosis. |
 | `.github/workflows/pages.yml` | Deploy the `api` branch (OTA index) to GitHub Pages. |
-| `config/x86_64.config` | Single diffconfig source for the firmware. |
+| `config/x86_64.config` | x86_64 diffconfig source. |
+| `config/mediatek_filogic.config` | Mediatek/filogic diffconfig source (Ruijie RG-X60 New). |
 | `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
 | `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
 | `scripts/organize-firmware.sh` | Collect default-named artifacts, regenerate `sha256sums`. |

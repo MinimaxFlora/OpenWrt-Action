@@ -9,15 +9,20 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
 ## Hard rules
 
 - Firmware builds are manual only. Never add `push`, `pull_request`, or
-  `schedule` triggers to `.github/workflows/build.yml`, and never trigger a
-  build without the maintainer explicitly asking for one. Pushing code must
+  `schedule` triggers to `.github/workflows/build.yml` or
+  `.github/workflows/build-mediatek.yml`, and never trigger a build
+  without the maintainer explicitly asking for one. Pushing code must
   not compile firmware; only the QC workflow runs on push.
 - Tools and toolchain are prebuilt by the manual `toolchain.yml`
-  workflow into the GHCR image
+  entry workflow (device choice, default x86_64) into the GHCR image
   `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (zstd chunks
   as image layers, adapted from smallprogram/OpenWrtAction); `build.yml`
   and `debug.yml` restore it and fail fast if it is missing. Rerun the
-  toolchain workflow when toolchain/gcc/config change.
+  toolchain workflow when toolchain/gcc/config change. Mediatek mirrors
+  this with the reusable `toolchain-mediatek.yml`/`build-mediatek.yml`
+  workflows behind the same device-choice entry, and the
+  `openwrt-base-cache-mediatek_filogic` image; its cache must be built
+  before the first mediatek firmware build.
 - `build.yml` also publishes signed kernel modules per exact kernel
   version (`7.4~<vermagic>-r1` folders) to the fixed `kmod-snapshot`
   release, but only when that vermagic folder is not yet on the
@@ -47,13 +52,17 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   `scripts/debug-resolve.sh` accepts a bare name (`quickfile`), the
   feed-clone path (`feeds/packages/net/quickfile`), or the make path
   (`package/feeds/packages/quickfile`).
-- The build takes no inputs: it always clones the `kernel-7.4` branch of
-  zerowrt/zerowrt and always publishes the `x86_64` release (tag and
-  name), replacing the previous one. `config/x86_64.config` is the single
-  source of truth for the firmware diffconfig, including
-  `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and
-  `CONFIG_ALL_NONSHARED=y`.
-- The inlined free-disk step in `build.yml` runs before
+- The build entry takes one device choice input (`x86_64` default or
+  `Ruijie X60 New`); builds always clone the `kernel-7.4` branch
+  of zerowrt/zerowrt and always publish their fixed release (tag and
+  name: `x86_64`, `mediatek_filogic`), replacing the previous one.
+  `config/x86_64.config` and `config/mediatek_filogic.config` are the
+  diffconfig sources, including `CONFIG_TESTING_KERNEL=y`,
+  `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`. Kmod feed and OTA
+  index publishing remain x86_64-only until the maintainer decides
+  otherwise; the mediatek build must not reuse the `kmod-snapshot`
+  release, whose single archive openwrt_core syncs.
+- The inlined free-disk step in the reusable build workflows runs before
   `actions/checkout` and before the inlined LLVM install step: it mounts
   the merged volume on the workspace and clears `/opt`, and repository
   files do not exist on the runner yet, so it cannot move into `scripts/`.
@@ -78,9 +87,9 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
 
 ```sh
 bash tests/run.sh
-shellcheck scripts/*.sh tests/*.sh scripts/kmod-sign \
+shellcheck build.sh scripts/*.sh tests/*.sh scripts/kmod-sign \
     files/etc/uci-defaults/99-custom.sh
-shfmt -i 4 -d scripts tests files/etc/uci-defaults/99-custom.sh
+shfmt -i 4 -d build.sh scripts tests files/etc/uci-defaults/99-custom.sh
 actionlint
 yamllint .github/ .yamllint.yml
 ```

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  GitHub Actions에서 OpenWrt x86_64 펌웨어를 수동으로 빌드합니다. 7.4 테스트 커널을 사용합니다.
+  GitHub Actions에서 OpenWrt x86_64와 Ruijie X60 New 펌웨어를 수동으로 빌드합니다. 7.4 테스트 커널을 사용합니다.
 </p>
 
 <p align="center">
@@ -28,30 +28,32 @@
 ## 주요 특징
 
 - 수동 빌드 전용: 코드를 푸시해도 펌웨어는 컴파일되지 않으며, 자동으로 실행되는 것은 품질 검사 워크플로뿐입니다.
-- `ubuntu-26.04` 러너에서 `zerowrt/zerowrt`의 `kernel-7.4` 브랜치 x86_64 펌웨어를 7.4 테스트 커널로 빌드합니다. 설정할 입력이 없습니다.
-- 설정의 단일 정보 출처는 diffconfig인 `config/x86_64.config`이며, `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`를 포함합니다.
+- `ubuntu-26.04` 러너에서 `zerowrt/zerowrt`의 `kernel-7.4` 브랜치 x86_64 또는 Ruijie X60 New(mediatek/filogic) 펌웨어를 7.4 테스트 커널로 빌드합니다. 워크플로를 시작할 때 장치를 선택하세요.
+- 설정 정보 출처는 장치별 diffconfig(`config/x86_64.config`, `config/mediatek_filogic.config`)이며, `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`를 포함합니다.
 - 캐시는 GHCR의 미리 빌드된 툴체인 이미지 하나뿐입니다. `actions/cache`를 쓰지 않아 저장소 10 GB 캐시 한도에 걸리지 않습니다.
-- 모든 빌드는 태그와 이름이 모두 `x86_64`인 릴리스를 게시해 이전 릴리스를 교체하며, 기본 이름의 펌웨어 이미지, 매니페스트, 확장된 `.config`, 다운로드 후 바로 검증할 수 있는 `sha256sums`가 포함됩니다.
-- 별도의 정리 워크플로가 오래된 릴리스와 실행 기록을 삭제하며, 기본값은 드라이런이고 `x86_64` 릴리스는 절대 삭제하지 않습니다.
+- 모든 빌드는 장치의 고정 릴리스(`x86_64` 또는 `mediatek_filogic`, 태그와 이름 동일)를 게시해 이전 릴리스를 교체하며, 기본 이름의 펌웨어 이미지, 매니페스트, 확장된 `.config`, 다운로드 후 바로 검증할 수 있는 `sha256sums`가 포함됩니다.
+- 별도의 정리 워크플로가 오래된 릴리스와 실행 기록을 삭제하며, 기본값은 드라이런이고 `x86_64`와 `mediatek_filogic` 릴리스는 절대 삭제하지 않습니다.
 
 ## 빌드 방법
 
-1. 먼저 Actions 탭에서 **Build toolchain x86_64**를 한 번 실행해 미리 빌드된 툴체인 캐시 이미지를 GHCR에 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다. 펌웨어 빌드는 커널 vermagic가 바뀔 때마다 서명된 커널 모듈을 https://kmod.tatalvpai.vip/에 게시합니다. **Debug package**는 단일 패키지를 상세 빌드해 정확한 오류를 보여줍니다.
-2. [Actions 탭](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)을 열고 **Build OpenWrt x86_64**를 선택합니다.
+1. 먼저 Actions 탭에서 **Build toolchain**을 한 번 실행하고 같은 장치를 선택해 미리 빌드된 툴체인 캐시 이미지를 GHCR에 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다. 펌웨어 빌드는 커널 vermagic가 바뀔 때마다 서명된 커널 모듈을 https://kmod.tatalvpai.vip/에 게시합니다. **Debug package**는 단일 패키지를 상세 빌드해 정확한 오류를 보여줍니다.
+2. [Actions 탭](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)을 열고 **Build OpenWrt**를 선택하고 `x86_64` 또는 `Ruijie X60 New`를 고릅니다.
 3. **Run workflow**를 클릭합니다.
-4. 실행이 끝날 때까지 기다린 뒤 아티팩트나 `x86_64` 릴리스 자산을 다운로드합니다. 입력은 없습니다. 소스 브랜치, 커널, 릴리스가 고정되어 있습니다.
+4. 실행이 끝날 때까지 기다린 뒤 선택한 장치의 아티팩트나 릴리스 자산을 다운로드합니다. 소스 브랜치와 커널은 고정되어 있습니다.
+
+로컬 빌드: `bash build.sh x86_64` 또는 `bash build.sh ruijie_x60_new` (두 번째 인자에 `toolchain`을 붙이면 툴체인 캐시 재구축, `BUILD_SKIP_CACHE=1`이면 GHCR 캐시 복원 건너뜀).
 
 쓰기 권한이 있는 유지 관리자만 빌드를 시작할 수 있습니다. 직접 빌드하려면 이 저장소를 포크하세요.
 
 ## 설정
 
-펌웨어를 변경하려면 `config/x86_64.config`를 편집하세요. 이는 diffconfig이며 `make defconfig`가 소스 기본값에 대해 확장하므로, 기본값과 다른 항목만 적습니다. 기본 설정은 x86_64 범용 대상, 간체 중국어가 포함된 LuCI, 944 MB 루트 파일 시스템 파티션을 선택합니다.
+펌웨어를 변경하려면 `config/x86_64.config` 또는 `config/mediatek_filogic.config`를 편집하세요. 이는 diffconfig이며 `make defconfig`가 소스 기본값에 대해 확장하므로, 기본값과 다른 항목만 적습니다. 기본 설정은 x86_64 범용 대상, 간체 중국어가 포함된 LuCI, 944 MB 루트 파일 시스템 파티션을 선택합니다.
 
 고정 스위치 `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`는 설정 파일 자체에 들어 있습니다. `scripts/prepare-config.sh`는 `defconfig` 후 `CONFIG_TARGET_x86_64=y`와 `CONFIG_LINUX_7_4=y`를 검증합니다. 자세한 내용은 [docs/config.md](docs/config.md)를 참고하세요.
 
 ## 아티팩트와 릴리스
 
-각 빌드는 `zerowrt-x86-64-generic` 아티팩트를 업로드하고(14일 보관), 태그와 이름이 모두 `x86_64`인 릴리스를 게시합니다. 게시 전에 이전 릴리스와 태그를 삭제하므로 자산이 쌓이지 않습니다. 파일은 기본 빌드 이름을 유지합니다. 예: `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`.
+각 빌드는 장치 아티팩트를 업로드하고(14일 보관), 태그와 이름이 모두 장치 이름(`x86_64` 또는 `mediatek_filogic`)인 릴리스를 게시합니다. 게시 전에 이전 릴리스와 태그를 삭제하므로 자산이 쌓이지 않습니다. 파일은 기본 빌드 이름을 유지합니다. 예: `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`.
 
 플래싱 전에 다운로드를 검증하세요.
 
@@ -89,7 +91,7 @@ UEFI 부팅에는 `combined-efi` 이미지를, 레거시 BIOS 부팅에는 일�
 이미지에 넣을 패키지는 `config/x86_64.config`에 `CONFIG_PACKAGE_<이름>=y`를 추가하세요. 모든 커널 모듈과 비공유 패키지는 이미 설치 가능한 패키지로 빌드됩니다.
 
 **라우터 등 다른 대상도 빌드할 수 있나요?**
-아니요. 이 저장소는 의도적으로 x86_64 전용이며 설정, 스크립트, 릴리스 이름이 모두 그 대상을 전제로 합니다.
+x86_64와 Ruijie X60 New만 지원합니다. 다른 대상에는 전용 설정, 캐시 이미지, 릴리스가 필요합니다.
 
 ## 감사의 말
 

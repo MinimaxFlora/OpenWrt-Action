@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  GitHub Actions 上で OpenWrt x86_64 ファームウェアを手動ビルドします。7.4 テストカーネルを使います。
+  GitHub Actions 上で OpenWrt x86_64 と Ruijie X60 New ファームウェアを手動ビルドします。7.4 テストカーネルを使います。
 </p>
 
 <p align="center">
@@ -28,30 +28,32 @@
 ## 特長
 
 - 手動ビルドのみ：コードをプッシュしてもファームウェアはコンパイルされず、自動実行されるのは品質チェックのワークフローだけです。
-- `ubuntu-26.04` ランナー上で `zerowrt/zerowrt` の `kernel-7.4` ブランチの x86_64 ファームウェアを 7.4 テストカーネルでビルドします。入力の設定は不要です。
-- 設定の唯一の情報源は diffconfig である `config/x86_64.config` で、`CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` を含みます。
+- `ubuntu-26.04` ランナー上で `zerowrt/zerowrt` の `kernel-7.4` ブランチの x86_64 または Ruijie X60 New（mediatek/filogic）ファームウェアを 7.4 テストカーネルでビルドします。ワークフロー開始時にデバイスを選択します。
+- 設定の情報源はデバイスごとの diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）で、`CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` を含みます。
 - キャッシュは GHCR 上のプリビルド済みツールチェーンイメージのみです。`actions/cache` は使わないため、リポジトリの 10 GB キャッシュ上限に当たりません。
-- 各ビルドはタグと名前がともに `x86_64` のリリースを公開して前回分を置き換え、デフォルト名のファームウェアイメージ、マニフェスト、展開済み `.config`、ダウンロード後そのまま検証できる `sha256sums` を含みます。
-- 専用のクリーンアップワークフローが古いリリースと実行履歴を削除し、デフォルトはドライランで、`x86_64` リリースは決して削除しません。
+- 各ビルドはデバイスの固定リリース（`x86_64` または `mediatek_filogic`、タグと名前は同じ）を公開して前回分を置き換え、デフォルト名のファームウェアイメージ、マニフェスト、展開済み `.config`、ダウンロード後そのまま検証できる `sha256sums` を含みます。
+- 専用のクリーンアップワークフローが古いリリースと実行履歴を削除し、デフォルトはドライランで、`x86_64` と `mediatek_filogic` リリースは決して削除しません。
 
 ## ビルド方法
 
-1. まず Actions タブで **Build toolchain x86_64** を一度実行し、プリビルド済みツールチェーンキャッシュイメージを GHCR に公開します。再実行はツールチェーン、gcc、設定が変わったときだけです。ファームウェアビルドはカーネル vermagic が変わるたびに署名済みカーネルモジュールを https://kmod.tatalvpai.vip/ へ公開します。**Debug package** は単一パッケージを詳細ビルドして正確なエラーを表示します。
-2. [Actions タブ](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)を開き、**Build OpenWrt x86_64** を選択します。
+1. まず Actions タブで **Build toolchain** を一度実行して同じデバイスを選択し、プリビルド済みツールチェーンキャッシュイメージを GHCR に公開します。再実行はツールチェーン、gcc、設定が変わったときだけです。ファームウェアビルドはカーネル vermagic が変わるたびに署名済みカーネルモジュールを https://kmod.tatalvpai.vip/ へ公開します。**Debug package** は単一パッケージを詳細ビルドして正確なエラーを表示します。
+2. [Actions タブ](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)を開き、**Build OpenWrt** を選択し、`x86_64` または `Ruijie X60 New` を選びます。
 3. **Run workflow** をクリックします。
-4. 実行が終わるのを待って、成果物または `x86_64` リリースアセットをダウンロードします。入力はありません。ソースブランチ、カーネル、リリースは固定です。
+4. 実行が終わるのを待って、選択したデバイスの成果物またはリリースアセットをダウンロードします。ソースブランチとカーネルは固定です。
+
+ローカルビルド：`bash build.sh x86_64` または `bash build.sh ruijie_x60_new`（第2引数に `toolchain` を付けるとツールチェーンキャッシュを再構築、`BUILD_SKIP_CACHE=1` で GHCR キャッシュ復元をスキップ）。
 
 ビルドを開始できるのは書き込み権限を持つメンテナだけです。自分でビルドする場合はこのリポジトリをフォークしてください。
 
 ## 設定
 
-ファームウェアを変更するには `config/x86_64.config` を編集します。これは diffconfig で、`make defconfig` がソースのデフォルトに対して展開するため、デフォルトと異なる項目だけを書きます。デフォルト設定は x86_64 汎用ターゲット、簡体字中国語付き LuCI、944 MB のルートファイルシステムパーティションを選択します。
+ファームウェアを変更するには `config/x86_64.config` または `config/mediatek_filogic.config` を編集します。これは diffconfig で、`make defconfig` がソースのデフォルトに対して展開するため、デフォルトと異なる項目だけを書きます。デフォルト設定は x86_64 汎用ターゲット、簡体字中国語付き LuCI、944 MB のルートファイルシステムパーティションを選択します。
 
 固定スイッチ `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` は設定ファイル自体に書かれています。`scripts/prepare-config.sh` は `defconfig` の後に `CONFIG_TARGET_x86_64=y` と `CONFIG_LINUX_7_4=y` を検証します。詳しくは [docs/config.md](docs/config.md) を参照してください。
 
 ## 成果物とリリース
 
-各ビルドは `zerowrt-x86-64-generic` という成果物をアップロードし（14 日間保持）、タグと名前がともに `x86_64` のリリースを公開します。公開前に前回のリリースとタグを削除するため、アセットは蓄積しません。ファイルはデフォルトのビルド名のままです。例：`zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
+各ビルドはデバイスの成果物をアップロードし（14 日間保持）、タグと名前がともにデバイス名（`x86_64` または `mediatek_filogic`）のリリースを公開します。公開前に前回のリリースとタグを削除するため、アセットは蓄積しません。ファイルはデフォルトのビルド名のままです。例：`zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
 
 書き込む前にダウンロードを検証してください。
 
@@ -89,7 +91,7 @@ UEFI ブートには `combined-efi` イメージ、レガシー BIOS ブート�
 イメージに入れるパッケージは `config/x86_64.config` に `CONFIG_PACKAGE_<名前>=y` を追加してください。すべてのカーネルモジュールと非共有パッケージはすでにインストール可能なパッケージとしてビルドされます。
 
 **ルーターなど他のターゲットもビルドできますか？**
-できません。このリポジトリは意図的に x86_64 専用で、設定、スクリプト、リリース命名はすべてそのターゲットを前提にしています。
+対応するのは x86_64 と Ruijie X60 New のみです。他のターゲットには専用の設定、キャッシュイメージ、リリースが必要です。
 
 ## 謝辞
 

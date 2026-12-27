@@ -43,11 +43,11 @@ jobs:
         run: |
           bash -n scripts/*.sh tests/*.sh scripts/kmod-sign
           sh -n files/etc/uci-defaults/99-custom.sh
-          shellcheck scripts/*.sh tests/*.sh scripts/kmod-sign \
+          shellcheck build.sh scripts/*.sh tests/*.sh scripts/kmod-sign \
             files/etc/uci-defaults/99-custom.sh
 
       - name: Shell formatting
-        run: shfmt -i 4 -d scripts tests files/etc/uci-defaults/99-custom.sh
+        run: shfmt -i 4 -d build.sh scripts tests files/etc/uci-defaults/99-custom.sh
 
       - name: Workflow lint
         run: actionlint

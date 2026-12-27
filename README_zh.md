@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  在 GitHub Actions 上手动编译 OpenWrt x86_64 固件，使用 7.4 测试内核。
+  在 GitHub Actions 上手动编译 OpenWrt x86_64 与锐捷 X60 New 固件，使用 7.4 测试内核。
 </p>
 
 <p align="center">
@@ -28,30 +28,32 @@
 ## 亮点
 
 - 仅手动编译：推送代码不会编译固件，自动运行的只有质量检查工作流。
-- 在 `ubuntu-26.04` 运行器上编译 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64 固件，启用 7.4 测试内核，无需设置任何输入参数。
-- 唯一配置来源是 `config/x86_64.config` 一份 diffconfig，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 与 `CONFIG_ALL_NONSHARED=y`。
+- 在 `ubuntu-26.04` 运行器上编译 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64 或锐捷 X60 New（mediatek/filogic）固件，启用 7.4 测试内核，启动工作流时选择设备。
+- 每台设备一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）是配置来源，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 与 `CONFIG_ALL_NONSHARED=y`。
 - 只有一个缓存：GHCR 上的预编译工具链镜像。不用 `actions/cache`，不会撞上仓库 10 GB 缓存上限。
-- 每次编译都发布标签与名称均为 `x86_64` 的版本并替换旧版本，附带默认命名的固件镜像、清单文件、展开后的 `.config`，以及下载后可直接校验的 `sha256sums`。
-- 独立的清理工作流负责删除旧版本与旧运行记录，默认先演练不真删，且永不删除 `x86_64` 版本。
+- 每次编译都发布对应设备的固定版本（`x86_64` 或 `mediatek_filogic`，标签与名称相同）并替换旧版本，附带默认命名的固件镜像、清单文件、展开后的 `.config`，以及下载后可直接校验的 `sha256sums`。
+- 独立的清理工作流负责删除旧版本与旧运行记录，默认先演练不真删，且永不删除 `x86_64` 与 `mediatek_filogic` 版本。
 
 ## 如何编译
 
-1. 先在 Actions 页面运行一次 **Build toolchain x86_64**，将预编译工具链缓存镜像发布到 GHCR；工具链、gcc 或配置变化时才需重跑。固件编译还会在内核 vermagic 变化时将签名内核模块发布到 https://kmod.tatalvpai.vip/；**Debug package** 可详细编译单个包以查看确切报错。
-2. 打开 [Actions 页面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，选择 **Build OpenWrt x86_64**。
+1. 先在 Actions 页面运行一次 **Build toolchain** 并选择同一设备，将预编译工具链缓存镜像发布到 GHCR；工具链、gcc 或配置变化时才需重跑。固件编译还会在内核 vermagic 变化时将签名内核模块发布到 https://kmod.tatalvpai.vip/；**Debug package** 可详细编译单个包以查看确切报错。
+2. 打开 [Actions 页面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，选择 **Build OpenWrt** 并选择 `x86_64` 或 `Ruijie X60 New`。
 3. 点击 **Run workflow**。
-4. 等待运行结束，下载构建产物或 `x86_64` 版本附件。没有输入参数：源码分支、内核与版本都是固定的。
+4. 等待运行结束，下载所选设备的构建产物或版本附件。源码分支与内核固定。
+
+本地编译：`bash build.sh x86_64` 或 `bash build.sh ruijie_x60_new`（第二个参数加 `toolchain` 重建工具链缓存；`BUILD_SKIP_CACHE=1` 跳过 GHCR 缓存恢复）。
 
 只有拥有写权限的维护者可以启动编译。如需自行编译，请复刻（Fork）本仓库。
 
 ## 配置
 
-修改固件请编辑 `config/x86_64.config`。它是 diffconfig：`make defconfig` 会按源码默认值展开，所以只写与默认不同的项。默认配置选择 x86_64 通用目标、带简体中文的 LuCI，以及 944 MB 根文件系统分区。
+修改固件请编辑 `config/x86_64.config` 或 `config/mediatek_filogic.config`。它是 diffconfig：`make defconfig` 会按源码默认值展开，所以只写与默认不同的项。默认配置选择 x86_64 通用目标、带简体中文的 LuCI，以及 944 MB 根文件系统分区。
 
 固定开关 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` 就写在配置文件里。`scripts/prepare-config.sh` 在 `defconfig` 后断言 `CONFIG_TARGET_x86_64=y` 与 `CONFIG_LINUX_7_4=y`。详见 [docs/config.md](docs/config.md)。
 
 ## 产物与版本
 
-每次编译都会上传名为 `zerowrt-x86-64-generic` 的构建产物（保留 14 天），并发布标签与名称均为 `x86_64` 的版本；发布前先删除旧版本与旧标签，附件不会累积。文件保持默认编译名称，例如 `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
+每次编译都会上传对应设备的构建产物（保留 14 天），并发布标签与名称均为设备名的版本（`x86_64` 或 `mediatek_filogic`）；发布前先删除旧版本与旧标签，附件不会累积。文件保持默认编译名称，例如 `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
 
 刷机前先校验下载文件：
 
@@ -89,7 +91,7 @@ UEFI 启动使用 `combined-efi` 镜像，传统 BIOS 启动使用普通的 `com
 要放进镜像的软件包在 `config/x86_64.config` 中添加 `CONFIG_PACKAGE_<名称>=y`。全部内核模块与非共享软件包已经会编译为可安装软件包。
 
 **可以编译路由器等其他目标吗？**
-不可以。本仓库刻意只做 x86_64，配置、脚本与版本命名都以该目标为前提。
+只支持 x86_64 与锐捷 X60 New；其他目标需要各自的配置、缓存镜像与版本。
 
 ## 致谢
 

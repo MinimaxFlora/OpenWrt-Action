@@ -11,7 +11,7 @@ if ! docker pull "$image"; then
         echo "no cache image $image yet; continuing with a clean build"
         exit 0
     fi
-    echo "::error::No cache image $image. Run the Build toolchain x86_64 workflow first." >&2
+    echo "::error::No cache image $image. Run the matching Build toolchain workflow first." >&2
     exit 1
 fi
 

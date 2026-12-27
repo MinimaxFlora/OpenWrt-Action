@@ -1,0 +1,226 @@
+# One manual build publishes firmware, the OTA index, and kmods on a new vermagic.
+name: Build OpenWrt x86_64
+
+on:
+  workflow_call:
+
+
+permissions:
+  contents: write
+  packages: read
+
+# Builds queue instead of cancelling a nearly finished compile.
+concurrency:
+  group: build-x86_64
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build x86_64 firmware
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    steps:
+      # Adapted from sbwml/actions free-disk (MIT, Copyright (c) 2024 Bard); inlined because it must run before checkout.
+      - name: Free disk space
+        env:
+          BUILD_MOUNT_PATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          free -h
+          df -Th / /mnt
+          sudo mkdir -p "$BUILD_MOUNT_PATH"
+          sudo find /opt -mindepth 1 -maxdepth 1 ! -name "*runner*" -exec rm -rf {} \;
+          sudo rm -rf /usr/local/lib/android \
+            /usr/lib/google-cloud-sdk \
+            /usr/lib/jvm \
+            /usr/lib/{clang-16,clang-17,llvm-16,llvm-17} \
+            /usr/local/aws* \
+            /usr/local/julia* \
+            /usr/local/share/{chromium,powershell,vcpkg} \
+            /usr/share/dotnet \
+            /usr/share/swift
+          sudo swapoff -a
+          sudo rm -f /swapfile
+          echo "::group::Create SWAP"
+          sudo dd if=/dev/zero of=/mnt/swapfile bs=1G count=8
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          echo "::endgroup::"
+          root_dev="$(df / | awk 'NR==2 {print $1}')"
+          mnt_dev="$(df /mnt | awk 'NR==2 {print $1}')"
+          if [[ "$root_dev" != "$mnt_dev" ]]; then
+            echo "::group::Create Volume Group"
+            avail_gb() { df --output=avail -BG "$1" | tail -1 | tr -dc '0-9'; }
+            mnt_size=$(( $(avail_gb /mnt) - 8 ))
+            root_size=$(( $(avail_gb /) - 2 ))
+            sudo truncate -s "${mnt_size}G" /mnt/mnt.img
+            sudo truncate -s "${root_size}G" /root.img
+            sudo losetup /dev/loop6 /mnt/mnt.img
+            sudo losetup /dev/loop7 /root.img
+            sudo pvcreate /dev/loop6
+            sudo pvcreate /dev/loop7
+            sudo vgcreate github /dev/loop6 /dev/loop7
+            sudo lvcreate -n runner -l 100%FREE github
+            sudo mkfs.xfs /dev/mapper/github-runner
+            sudo mount /dev/mapper/github-runner "$BUILD_MOUNT_PATH"
+            echo "::endgroup::"
+          fi
+          sudo chown -R runner:runner "$BUILD_MOUNT_PATH"
+          sudo sysctl -w vm.drop_caches=3
+          free -h
+          df -Th
+
+      - name: Check out this repository
+        uses: actions/checkout@v7
+
+      # Adapted from sbwml/actions install-llvm (MIT, Copyright (c) 2024 Bard); after free-disk because that clears /opt.
+      - name: Install LLVM
+        run: |
+          set -euo pipefail
+          export PATH="/opt/clang/bin:$PATH"
+          echo "/opt/clang/bin" >> "$GITHUB_PATH"
+          sudo mkdir -p /opt/clang
+          wget -q https://github.com/sbwml/openwrt-llvm-toolchain/releases/download/23.0.1/clang-23.0.1-x86_64-unknown-linux-gnu.tar.xz
+          sudo tar --strip-components=1 -C /opt/clang -xf clang-*-x86_64-unknown-linux-gnu.tar.xz
+          rm -rf clang-*-x86_64-unknown-linux-gnu.tar.xz
+          clang --version
+
+      - name: Install build dependencies
+        run: bash scripts/install-dependencies.sh
+
+      - name: Set up docker data root
+        run: bash scripts/docker-setup.sh "$GITHUB_WORKSPACE/docker-data"
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # build.sh owns clone/feeds/cache/overlay/config/compile/organize
+      # so local and CI builds share one logic path.
+      - name: Build firmware
+        run: bash build.sh x86_64
+
+      - name: Collect kmods
+        run: bash scripts/kmod-collect.sh openwrt kmod-feed
+
+      # Same vermagic means the signed feed already matches this kernel.
+      - name: Check published kmod feed
+        id: kmod
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/kmod-published.sh "$KMOD_VERSION"
+
+      # sbwml layout: key pair extracted into the openwrt tree, then
+      # scripts/kmod-sign signs the index; apk key only, no opkg key.
+      - name: Sign kmod index
+        if: steps.kmod.outputs.published != 'true'
+        env:
+          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
+        run: |
+          if [ -z "${APK_PRIVATE_KEY:-}" ]; then
+            echo "::error::APK_PRIVATE_KEY secret is missing"
+            exit 1
+          fi
+          printf '%s\n' "$APK_PRIVATE_KEY" > openwrt/private-key.pem
+          chmod 600 openwrt/private-key.pem
+          cp .github/keys/key-build.pem openwrt/public-key.pem
+          # A mismatched secret would sign an index routers cannot verify.
+          openssl pkey -in openwrt/private-key.pem -pubout -out "$RUNNER_TEMP/pub.pem"
+          cmp "$RUNNER_TEMP/pub.pem" openwrt/public-key.pem
+          cd openwrt
+          bash ../scripts/kmod-sign "$GITHUB_WORKSPACE/kmod-feed/$KMOD_VERSION"
+          rm -f private-key.pem public-key.pem
+
+      - name: Pack kmod archive
+        if: steps.kmod.outputs.published != 'true'
+        run: tar -zcf "$KMOD_ARCHIVE" -C kmod-feed "$KMOD_VERSION"
+
+      # The fixed kmod-snapshot tag is replaced so releases never accumulate.
+      - name: Remove previous kmod release
+        if: steps.kmod.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "$KMOD_TAG" --yes --cleanup-tag || true
+
+      - name: Publish kmod release
+        if: steps.kmod.outputs.published != 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.KMOD_TAG }}
+          name: ${{ env.KMOD_TAG }}
+          body: |
+            Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
+            Source commit: ${{ env.SOURCE_SHA }}
+            Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb (synced by MinimaxFlora/openwrt_core from this release)
+          files: ${{ env.KMOD_ARCHIVE }}
+
+      # Cross-repository dispatch needs a PAT; GITHUB_TOKEN stays in-repo.
+      # Failure must not block the firmware release: openwrt_core also
+      # polls hourly, so a missing WORKFLOW_TOKEN only delays the feed.
+      - name: Sync kernel modules
+        if: steps.kmod.outputs.published != 'true'
+        continue-on-error: true
+        uses: peter-evans/repository-dispatch@v4
+        with:
+          token: ${{ secrets.WORKFLOW_TOKEN }}
+          repository: MinimaxFlora/openwrt_core
+          event-type: sync
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: zerowrt-x86-64-generic
+          path: upload/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Generate release notes
+        env:
+          UPLOAD_DIR: upload
+        run: bash scripts/release-notes.sh release-notes.md
+
+      # The fixed x86_64 tag is replaced so old assets never accumulate.
+      - name: Remove previous x86_64 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete x86_64 --yes --cleanup-tag || true
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: x86_64
+          name: x86_64
+          body_path: release-notes.md
+          files: upload/*
+
+      # This repository serves only the OTA API site; kmod Pages live in openwrt_core.
+      - name: Publish OTA index to api Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ota-index.py upload \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" \
+            "$OTA_VERSION" "$OTA_BUILD_DATE" > openwrt-25.12.json
+          site="$GITHUB_WORKSPACE/pages-site"
+          if git clone -q --depth 1 --branch api "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site" 2>/dev/null; then
+            echo "cloned existing Pages branch"
+          else
+            mkdir -p "$site"; git -C "$site" init -q -b api
+          fi
+          cp openwrt-25.12.json "$site/openwrt-25.12.json"
+          printf 'api.tatalvpai.vip\n' > "$site/CNAME"
+          # Listing CSS/JS are inlined into index.html; drop stale copies.
+          rm -f "$site/browse.css" "$site/browse.js"
+          cp .github/pages/favicon.ico "$site/"
+          touch -r "$site/openwrt-25.12.json" "$site/favicon.ico"
+          : > "$site/.nojekyll"
+          python3 .github/pages/make_index.py "$site" api.tatalvpai.vip api
+          cd "$site"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "ota: update index" || echo "index unchanged"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" api

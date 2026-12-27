@@ -4,6 +4,7 @@ set -euo pipefail
 source_dir="${1:?usage: prepare-config.sh <openwrt-source-dir>}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 config_file="${CONFIG_FILE:-${script_dir}/../config/x86_64.config}"
+target_symbol="${TARGET_SYMBOL:-CONFIG_TARGET_x86_64}"
 
 if [[ ! -d "$source_dir" ]]; then
     echo "error: source directory not found: $source_dir" >&2
@@ -19,9 +20,9 @@ cp "$config_file" "$source_dir/.config"
 make -C "$source_dir" defconfig
 
 # Assertions catch a silently dropped target before a multi-hour compile.
-if ! grep -qx "CONFIG_TARGET_x86_64=y" "$source_dir/.config"; then
-    echo "error: CONFIG_TARGET_x86_64=y missing after defconfig" >&2
-    grep -E "^#? ?CONFIG_TARGET_x86" "$source_dir/.config" >&2 || true
+if ! grep -qx "${target_symbol}=y" "$source_dir/.config"; then
+    echo "error: ${target_symbol}=y missing after defconfig" >&2
+    grep -E "^#? ?CONFIG_TARGET_" "$source_dir/.config" >&2 || true
     exit 1
 fi
 if ! grep -qx "CONFIG_LINUX_7_4=y" "$source_dir/.config"; then

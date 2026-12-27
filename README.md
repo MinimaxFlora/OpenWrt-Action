@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Build OpenWrt x86_64 firmware on GitHub Actions, manually, with the 7.4 testing kernel.
+  Build OpenWrt x86_64 and Ruijie X60 New firmware on GitHub Actions, manually, with the 7.4 testing kernel.
 </p>
 
 <p align="center">
@@ -28,30 +28,32 @@
 ## Highlights
 
 - Manual builds only: pushing code never compiles firmware; only the QC workflow runs automatically.
-- Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64 on an `ubuntu-26.04` runner with the 7.4 testing kernel. No inputs to set.
-- One diffconfig (`config/x86_64.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
+- Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64 or Ruijie X60 New (mediatek/filogic) on an `ubuntu-26.04` runner with the 7.4 testing kernel; pick the device when starting the workflow.
+- One diffconfig per device (`config/x86_64.config`, `config/mediatek_filogic.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - One cache only: the prebuilt tools/toolchain image on GHCR. No `actions/cache`, so no 10 GB repository cache limit to blow.
-- Every build publishes the `x86_64` release (tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
-- A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64` release.
+- Every build publishes its fixed release (`x86_64` or `mediatek_filogic`, tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
+- A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64` or `mediatek_filogic` releases.
 
 ## How to build
 
-1. First run **Build toolchain x86_64** once (Actions tab) to publish the prebuilt toolchain cache image to GHCR; rerun it only when the toolchain, gcc, or config changes. The firmware build also publishes signed kernel modules to https://kmod.tatalvpai.vip/ whenever the kernel vermagic changes; **Debug package** verbose-builds one package to surface its exact error.
-2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt x86_64**.
+1. First run **Build toolchain** once and pick the same device (Actions tab) to publish the prebuilt toolchain cache image to GHCR; rerun it only when the toolchain, gcc, or config changes. The firmware build also publishes signed kernel modules to https://kmod.tatalvpai.vip/ whenever the kernel vermagic changes; **Debug package** verbose-builds one package to surface its exact error.
+2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt** and pick `x86_64` or `Ruijie X60 New`.
 3. Click **Run workflow**.
-4. Wait for the run to finish, then download the artifact or the `x86_64` release assets. There are no inputs: the source branch, kernel, and release are fixed.
+4. Wait for the run to finish, then download the artifact or the release assets for the chosen device. The source branch and kernel are fixed.
+
+Local build: `bash build.sh x86_64` or `bash build.sh ruijie_x60_new` (add `toolchain` as second argument to rebuild the toolchain cache; `BUILD_SKIP_CACHE=1` skips the GHCR cache restore).
 
 Only maintainers with write access can start a build. Fork the repository to run your own builds.
 
 ## Configuration
 
-Edit `config/x86_64.config` to change the firmware. It is a diffconfig: `make defconfig` expands it against the source defaults, so only list what differs. The default config selects the x86_64 generic target, LuCI with Simplified Chinese, and a 944 MB root filesystem partition.
+Edit `config/x86_64.config` or `config/mediatek_filogic.config` to change the firmware. It is a diffconfig: `make defconfig` expands it against the source defaults, so only list what differs. The default config selects the x86_64 generic target, LuCI with Simplified Chinese, and a 944 MB root filesystem partition.
 
 The fixed switches `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y` live in the config file. After `defconfig`, `scripts/prepare-config.sh` asserts `CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y`. See [docs/config.md](docs/config.md).
 
 ## Artifacts and releases
 
-Each build uploads an artifact named `zerowrt-x86-64-generic` (kept for 14 days) and publishes the release tagged and named `x86_64`, deleting the previous release and tag first so assets never accumulate. Files keep their default build names, for example `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`.
+Each build uploads a device artifact (kept for 14 days) and publishes the release tagged and named for the device (`x86_64` or `mediatek_filogic`), deleting the previous release and tag first so assets never accumulate. Files keep their default build names, for example `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`.
 
 Verify downloads before flashing:
 
@@ -89,7 +91,7 @@ Remove `CONFIG_TESTING_KERNEL=y` from `config/x86_64.config` in your fork. The x
 Add `CONFIG_PACKAGE_<name>=y` lines to `config/x86_64.config` for packages that belong in the image. All kernel modules and non-shared packages are already built as installable packages.
 
 **Can I build another target, such as a router board?**
-No. This repository is intentionally x86_64-only; the config, scripts, and release naming all assume that target.
+Only x86_64 and Ruijie X60 New are supported; other targets would need their own config, cache image, and release.
 
 ## Acknowledgements
 

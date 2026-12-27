@@ -3,7 +3,7 @@ set -euo pipefail
 
 source_dir="${1:?usage: organize-firmware.sh <openwrt-source-dir> <output-dir>}"
 output_dir="${2:?usage: organize-firmware.sh <openwrt-source-dir> <output-dir>}"
-bin_dir="$source_dir/bin/targets/x86/64"
+bin_dir="$source_dir/bin/targets/${TARGET_BIN_DIR:-x86/64}"
 
 if [[ ! -d "$bin_dir" ]]; then
     echo "error: firmware output directory not found: $bin_dir" >&2
@@ -11,10 +11,18 @@ if [[ ! -d "$bin_dir" ]]; then
 fi
 
 shopt -s nullglob
-images=("$bin_dir"/*combined*.img.gz)
+# Router targets ship a sysupgrade tar instead of a combined disk image.
+if [[ "${TARGET_BIN_DIR:-x86/64}" == "x86/64" ]]; then
+    image_pattern="*combined*.img.gz"
+else
+    image_pattern="*sysupgrade.bin"
+fi
+# The pattern must stay unquoted so the shell expands the glob.
+# shellcheck disable=SC2206
+images=("$bin_dir"/$image_pattern)
 manifests=("$bin_dir"/*.manifest)
 if [[ ${#images[@]} -eq 0 ]]; then
-    echo "error: no combined firmware image found in $bin_dir" >&2
+    echo "error: no firmware image ($image_pattern) found in $bin_dir" >&2
     exit 1
 fi
 if [[ ${#manifests[@]} -eq 0 ]]; then
@@ -38,7 +46,7 @@ config_name="${manifest_name%.manifest}.config"
 
 mkdir -p "$output_dir"
 
-for pattern in "*combined*.img.gz" "*kernel.bin" "*.manifest" "config.buildinfo"; do
+for pattern in "$image_pattern" "*kernel.bin" "*.manifest" "config.buildinfo"; do
     for file in "$bin_dir"/$pattern; do
         [[ -e "$file" ]] || continue
         cp "$file" "$output_dir/$(basename "$file")"

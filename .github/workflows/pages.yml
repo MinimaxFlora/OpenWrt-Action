@@ -4,7 +4,7 @@ name: Deploy api index to Pages
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Build OpenWrt x86_64"]
+    workflows: ["Build OpenWrt"]
     types: [completed]
 
 permissions:

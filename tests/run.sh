@@ -57,10 +57,9 @@ def triggers(data):
     return data.get("on", data.get(True))
 
 
-build = load(".github/workflows/build.yml")
-assert set(triggers(build)) == {"workflow_dispatch"}, triggers(build)
-assert triggers(build)["workflow_dispatch"] is None
-assert build["env"]["SOURCE_REF"] == "kernel-7.4"
+build = load(".github/workflows/build-x86_64.yml")
+assert set(triggers(build)) == {"workflow_call"}, triggers(build)
+assert "env" not in build  # target facts live in build.sh
 steps = build["jobs"]["build"]["steps"]
 publish = [step for step in steps if step.get("uses", "").startswith("softprops/")]
 assert len(publish) == 2
@@ -90,7 +89,7 @@ debug_steps = {step.get("id"): step for step in debug["jobs"]["debug"]["steps"]}
 assert debug_steps["clean"]["continue-on-error"] is True
 assert debug_steps["compile"]["continue-on-error"] is True
 pages = load(".github/workflows/pages.yml")
-assert triggers(pages)["workflow_run"]["workflows"] == ["Build OpenWrt x86_64"]
+assert triggers(pages)["workflow_run"]["workflows"] == ["Build OpenWrt"]
 
 qc = load(".github/workflows/qc.yml")
 assert "push" in triggers(qc)
@@ -122,24 +121,24 @@ PY
 }
 
 check "workflow triggers, fixed ref, and fixed release" workflow_shape
-check "build workflow has no push trigger" not_contains .github/workflows/build.yml "push:"
-check "build workflow has no pull request trigger" not_contains .github/workflows/build.yml "pull_request"
-check "build workflow has no schedule trigger" not_contains .github/workflows/build.yml "schedule"
-check "build workflow runs on ubuntu-26.04" contains .github/workflows/build.yml "runs-on: ubuntu-26.04"
+check "build workflow has no push trigger" not_contains .github/workflows/build-x86_64.yml "push:"
+check "build workflow has no pull request trigger" not_contains .github/workflows/build-x86_64.yml "pull_request"
+check "build workflow has no schedule trigger" not_contains .github/workflows/build-x86_64.yml "schedule"
+check "build workflow runs on ubuntu-26.04" contains .github/workflows/build-x86_64.yml "runs-on: ubuntu-26.04"
 check "cleanup workflow has no schedule trigger" not_contains .github/workflows/cleanup.yml "schedule"
-check "compile step pins umask 022" contains .github/workflows/build.yml "umask 022"
+check "compile step pins umask 022" contains build.sh "umask 022"
 check "qc workflow never compiles with make" not_contains .github/workflows/qc.yml "make -j"
 check "qc workflow never downloads firmware sources" not_contains .github/workflows/qc.yml "make download"
-check "checkout action is v7" contains .github/workflows/build.yml "actions/checkout@v7"
-check "upload-artifact action is v7" contains .github/workflows/build.yml "actions/upload-artifact@v7"
-check "release action is v3" contains .github/workflows/build.yml "softprops/action-gh-release@v3"
-check "no sbwml actions reference remains" not_contains .github/workflows/build.yml "sbwml/actions""@"
-check "free-disk step runs before checkout" line_before .github/workflows/build.yml "name: Free disk space" "actions/checkout@v7"
-check "LLVM install runs after checkout" line_before .github/workflows/build.yml "actions/checkout@v7" "name: Install LLVM"
-check "free-disk creates 8 GB swap" contains .github/workflows/build.yml "dd if=/dev/zero of=/mnt/swapfile bs=1G count=8"
-check "free-disk builds the LVM volume" contains .github/workflows/build.yml "lvcreate -n runner -l 100%FREE github"
-check "LLVM tarball is clang 23.0.1" contains .github/workflows/build.yml "sbwml/openwrt-llvm-toolchain/releases/download/23.0.1/clang-23.0.1-x86_64-unknown-linux-gnu.tar.xz"
-check "build never uses the noble-based setup action" not_contains .github/workflows/build.yml "openwrt-build-setup"
+check "checkout action is v7" contains .github/workflows/build-x86_64.yml "actions/checkout@v7"
+check "upload-artifact action is v7" contains .github/workflows/build-x86_64.yml "actions/upload-artifact@v7"
+check "release action is v3" contains .github/workflows/build-x86_64.yml "softprops/action-gh-release@v3"
+check "no sbwml actions reference remains" not_contains .github/workflows/build-x86_64.yml "sbwml/actions""@"
+check "free-disk step runs before checkout" line_before .github/workflows/build-x86_64.yml "name: Free disk space" "actions/checkout@v7"
+check "LLVM install runs after checkout" line_before .github/workflows/build-x86_64.yml "actions/checkout@v7" "name: Install LLVM"
+check "free-disk creates 8 GB swap" contains .github/workflows/build-x86_64.yml "dd if=/dev/zero of=/mnt/swapfile bs=1G count=8"
+check "free-disk builds the LVM volume" contains .github/workflows/build-x86_64.yml "lvcreate -n runner -l 100%FREE github"
+check "LLVM tarball is clang 23.0.1" contains .github/workflows/build-x86_64.yml "sbwml/openwrt-llvm-toolchain/releases/download/23.0.1/clang-23.0.1-x86_64-unknown-linux-gnu.tar.xz"
+check "build never uses the noble-based setup action" not_contains .github/workflows/build-x86_64.yml "openwrt-build-setup"
 check "all YAML and JSON files parse" yaml_parse_all
 
 config_no_duplicates() {
@@ -164,8 +163,8 @@ check "config applications section is one line" contains config/x86_64.config "#
 check "config includes tcp-brutal" contains config/x86_64.config "CONFIG_PACKAGE_kmod-tcp-brutal=y"
 check "config includes nft-fullcone" contains config/x86_64.config "CONFIG_PACKAGE_kmod-nft-fullcone=y"
 check "config includes argon theme" contains config/x86_64.config "CONFIG_PACKAGE_luci-theme-argon=y"
-check "build clones extra packages" contains .github/workflows/build.yml "clone-extra-packages.sh"
-check "toolchain clones extra packages" contains .github/workflows/toolchain.yml "clone-extra-packages.sh"
+check "build clones extra packages" contains build.sh "clone-extra-packages.sh"
+check "toolchain workflow calls build.sh" contains .github/workflows/toolchain-x86_64.yml "bash build.sh x86_64 toolchain"
 check "config includes BBRv3" contains config/x86_64.config "CONFIG_PACKAGE_kmod-tcp-bbr3=y"
 check "config includes MT7927 firmware" contains config/x86_64.config "CONFIG_PACKAGE_kmod-mt7927-firmware=y"
 check "config includes ngbe" contains config/x86_64.config "CONFIG_PACKAGE_kmod-ngbe=y"
@@ -178,15 +177,55 @@ check "config includes sched-bpf" contains config/x86_64.config "CONFIG_PACKAGE_
 check "config includes coreutils" contains config/x86_64.config "CONFIG_PACKAGE_coreutils=y"
 check "config coreutils section is one line" contains config/x86_64.config "### GNU Core Utilities ###"
 check "config BPF section is one line" contains config/x86_64.config "### BPF ###"
-check "build workflow has no inputs" not_contains .github/workflows/build.yml "inputs."
+check "build entry offers device choice" contains .github/workflows/build.yml "Ruijie X60 New"
+check "build entry defaults to x86_64" contains .github/workflows/build.yml "default: x86_64"
+check "toolchain entry offers device choice" contains .github/workflows/toolchain.yml "Ruijie X60 New"
+check "build workflow calls build.sh x86_64" contains .github/workflows/build-x86_64.yml "bash build.sh x86_64"
+check "mediatek workflow calls build.sh ruijie" contains .github/workflows/build-mediatek.yml "bash build.sh ruijie_x60_new"
+build_dispatch_x86() {
+    BUILD_DRY_RUN=1 bash build.sh x86_64 | grep -qx "CONFIG_FILE=config/x86_64.config" &&
+        BUILD_DRY_RUN=1 bash build.sh x86_64 | grep -qx "RELEASE_TAG=x86_64"
+}
+check "build.sh dispatch x86_64 env" build_dispatch_x86
+build_dispatch_ruijie() {
+    BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new | grep -qx "CONFIG_FILE=config/mediatek_filogic.config" &&
+        BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new | grep -qx "TARGET_BIN_DIR=mediatek/filogic" &&
+        BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new toolchain | grep -qx "BUILD_MODE=toolchain"
+}
+check "build.sh dispatch ruijie env" build_dispatch_ruijie
+build_dispatch_invalid() {
+    ! BUILD_DRY_RUN=1 bash build.sh bogus 2>/dev/null
+}
+check "build.sh rejects unknown target" build_dispatch_invalid
 check "kmod workflow is merged away" test ! -e .github/workflows/kmod.yml
 check "debug inputs reach shell through env" contains .github/workflows/debug.yml 'DEBUG_PACKAGE:'
 check "debug host clean uses host/clean target" contains .github/workflows/debug.yml '/host/clean'
 check "debug has no invalid host-clean target" not_contains .github/workflows/debug.yml 'host-clean'
 check "debug builds kernel tree before package" line_before .github/workflows/debug.yml "target/linux/compile" "name: Compile package verbosely"
-check "previous x86_64 release is removed before publish" line_before .github/workflows/build.yml "gh release delete x86_64" "name: Publish release"
+check "previous x86_64 release is removed before publish" line_before .github/workflows/build-x86_64.yml "gh release delete x86_64" "name: Publish release"
 check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
 check "cleanup never prunes kmod releases" contains scripts/cleanup.sh 'startswith("kmod-")'
+
+# Mediatek (Ruijie RG-X60 New) pipeline mirrors x86_64 without kmod/OTA publishing.
+mediatek_config_no_duplicates() {
+    local dupes
+    dupes="$(grep -E '^(# )?CONFIG_[A-Za-z0-9_-]+(=| is not set)' \
+        config/mediatek_filogic.config |
+        sed -E 's/^# //; s/(=.*| is not set)$//' | sort | uniq -d)"
+    [[ -z "$dupes" ]]
+}
+check "mediatek config has no duplicate symbols" mediatek_config_no_duplicates
+check "mediatek config selects filogic device" contains config/mediatek_filogic.config "CONFIG_TARGET_mediatek_filogic_DEVICE_ruijie_rg-x60-new=y"
+check "mediatek config enables testing kernel" contains config/mediatek_filogic.config "CONFIG_TESTING_KERNEL=y"
+check "mediatek config enables all kmods" contains config/mediatek_filogic.config "CONFIG_ALL_KMODS=y"
+check "mediatek config has no grub" not_contains config/mediatek_filogic.config "CONFIG_GRUB"
+check "mediatek config has no x86 partsize" not_contains config/mediatek_filogic.config "PARTSIZE"
+check "mediatek build is manual only" not_contains .github/workflows/build-mediatek.yml "push:"
+check "mediatek build uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
+check "mediatek build publishes its own tag" contains .github/workflows/build-mediatek.yml "tag_name: mediatek_filogic"
+check "mediatek build skips kmod publishing" not_contains .github/workflows/build-mediatek.yml "kmod-collect.sh"
+check "mediatek toolchain uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
+check "cleanup never prunes mediatek release" contains scripts/cleanup.sh '"mediatek_filogic"'
 
 readmes=(README.md README_zh.md README_zh_TW.md README_ja.md README_ko.md)
 languages=("简体中文" "繁體中文" "English" "日本語" "한국어")
@@ -385,7 +424,7 @@ check "cleanup rejects invalid input and missing token" cleanup_invalid_input_fa
 no_foreign_branding() {
     # OTA dist metadata names the firmware ZeroWrt, like the reference repo.
     ! grep -rIn --exclude-dir=.git --exclude=run.sh --exclude=AGENTS.md \
-        --exclude=ota-index.py --exclude=build.yml \
+        --exclude=ota-index.py --exclude=build-x86_64.yml --exclude=build-mediatek.yml --exclude=build.sh \
         "ZeroWrt" . >/dev/null 2>&1
 }
 check "no foreign project branding remains" no_foreign_branding
@@ -411,28 +450,28 @@ kmod_collect_fixture() {
     ! test -e "$out/7.4~e280e3a6bd67c0301e839f6972c44dc1-r1/Packages"
 }
 check "kmod-collect names folder by kernel vermagic" kmod_collect_fixture
-check "kmod archive name has no tilde version" not_contains .github/workflows/build.yml "x86_64-\$KMOD_VERSION"
-check "kmod release files use the dash archive name" not_contains .github/workflows/build.yml "x86_64-\${{ env.KMOD_VERSION }}"
+check "kmod archive name has no tilde version" not_contains .github/workflows/build-x86_64.yml "x86_64-\$KMOD_VERSION"
+check "kmod release files use the dash archive name" not_contains .github/workflows/build-x86_64.yml "x86_64-\${{ env.KMOD_VERSION }}"
 
-check "build restores GHCR cache" contains .github/workflows/build.yml "cache-restore.sh"
-check "toolchain saves GHCR cache" contains .github/workflows/toolchain.yml "cache-save.sh"
-check "toolchain rebuilds cache from scratch" not_contains .github/workflows/toolchain.yml "cache-restore.sh"
-check "truncated cleanup never recurses into go-mod-cache" contains .github/workflows/build.yml "find dl -maxdepth 1 -type f -size -1024c -delete"
-check "build keeps the go module cache" not_contains .github/workflows/build.yml "rm -rf dl/go-mod-cache"
-check "build has no actions cache" not_contains .github/workflows/build.yml "actions/cache"
+check "build restores GHCR cache" contains build.sh "cache-restore.sh"
+check "toolchain saves GHCR cache" contains build.sh "cache-save.sh"
+check "toolchain rebuilds cache from scratch" not_contains .github/workflows/toolchain-x86_64.yml "cache-restore.sh"
+check "truncated cleanup never recurses into go-mod-cache" contains build.sh "find dl -maxdepth 1 -type f -size -1024c -delete"
+check "build keeps the go module cache" not_contains .github/workflows/build-x86_64.yml "rm -rf dl/go-mod-cache"
+check "build has no actions cache" not_contains .github/workflows/build-x86_64.yml "actions/cache"
 check "debug has no actions cache" not_contains .github/workflows/debug.yml "actions/cache"
 check "debug skips free-disk expansion" not_contains .github/workflows/debug.yml "Free disk space"
 check "debug skips docker data root move" not_contains .github/workflows/debug.yml "docker-setup.sh"
-check "toolchain has no actions cache" not_contains .github/workflows/toolchain.yml "actions/cache"
+check "toolchain has no actions cache" not_contains .github/workflows/toolchain-x86_64.yml "actions/cache"
 check "prepare config does not enable ccache" not_contains scripts/prepare-config.sh "CONFIG_CCACHE"
 check "cache save packs dl whole" not_contains scripts/cache-save.sh "--exclude=dl/go-mod-cache"
-check "build signs kmod with secret" contains .github/workflows/build.yml "secrets.APK_PRIVATE_KEY"
-check "build leaves host CXX to packages" not_contains .github/workflows/build.yml "export CXX="
+check "build signs kmod with secret" contains .github/workflows/build-x86_64.yml "secrets.APK_PRIVATE_KEY"
+check "build leaves host CXX to packages" not_contains .github/workflows/build-x86_64.yml "export CXX="
 check "debug leaves host CXX to packages" not_contains .github/workflows/debug.yml "export CXX="
-check "kmod release notes point at the feed domain" contains .github/workflows/build.yml "kmod.tatalvpai.vip"
-check "build does not publish kmod pages" not_contains .github/workflows/build.yml "Publish kmod feed to Pages"
-check "ota index publishes to the api branch" contains .github/workflows/build.yml "--branch api"
-check "api pages domain is fixed" contains .github/workflows/build.yml "api.tatalvpai.vip"
+check "kmod release notes point at the feed domain" contains .github/workflows/build-x86_64.yml "kmod.tatalvpai.vip"
+check "build does not publish kmod pages" not_contains .github/workflows/build-x86_64.yml "Publish kmod feed to Pages"
+check "ota index publishes to the api branch" contains .github/workflows/build-x86_64.yml "--branch api"
+check "api pages domain is fixed" contains .github/workflows/build-x86_64.yml "api.tatalvpai.vip"
 check "pages workflow deploys the api branch" contains .github/workflows/pages.yml "ref: api"
 pages_index_fixture() {
     local site="$tmp_dir/pages-site"
@@ -456,15 +495,17 @@ pages_index_fixture() {
     grep -Fq 'href="/favicon.ico"' "$site/index.html"
 }
 check "pages index hides listing assets but inlines css and js" pages_index_fixture
-check "api site does not copy listing css" not_contains .github/workflows/build.yml "pages/browse.css"
-check "api site does not copy listing js" not_contains .github/workflows/build.yml "pages/browse.js"
-check "api site drops stale listing assets" contains .github/workflows/build.yml "rm -f \"\$site/browse.css\" \"\$site/browse.js\""
+check "api site does not copy listing css" not_contains .github/workflows/build-x86_64.yml "pages/browse.css"
+check "api site does not copy listing js" not_contains .github/workflows/build-x86_64.yml "pages/browse.js"
+check "api site drops stale listing assets" contains .github/workflows/build-x86_64.yml "rm -f \"\$site/browse.css\" \"\$site/browse.js\""
 check "kmod published check targets openwrt_core" contains scripts/kmod-published.sh "MinimaxFlora/openwrt_core"
-check "build dispatches sync to openwrt_core" contains .github/workflows/build.yml "repository: MinimaxFlora/openwrt_core"
-check "dispatch event type is sync" contains .github/workflows/build.yml "event-type: sync"
-check "dispatch uses the workflow token secret" contains .github/workflows/build.yml "secrets.WORKFLOW_TOKEN"
+check "build dispatches sync to openwrt_core" contains .github/workflows/build-x86_64.yml "repository: MinimaxFlora/openwrt_core"
+check "dispatch event type is sync" contains .github/workflows/build-x86_64.yml "event-type: sync"
+check "dispatch uses the workflow token secret" contains .github/workflows/build-x86_64.yml "secrets.WORKFLOW_TOKEN"
 check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip"
 check "first boot enables flow offloading" contains files/etc/uci-defaults/99-custom.sh "firewall.@defaults[0].flow_offloading='1'"
+check "mediatek first boot enables hardware offloading" contains files/etc/uci-defaults/99-custom.sh "firewall.@defaults[0].flow_offloading_hw='1'"
+check "first boot distinguishes target" contains files/etc/uci-defaults/99-custom.sh "mediatek/*)"
 check "first boot drops shortcut_fe check" not_contains files/etc/uci-defaults/99-custom.sh "shortcut_fe"
 check "first boot defaults argon to light mode" contains files/etc/uci-defaults/99-custom.sh "argon.@global[0].mode='light'"
 check "first boot only sets argon light mode" not_contains files/etc/uci-defaults/99-custom.sh "luci.main.mediaurlbase"
@@ -487,7 +528,7 @@ check "clone script moves ttyd menu to system" contains scripts/clone-extra-pack
 check "clone script silences ttyd logs" contains scripts/clone-extra-packages.sh "feeds/packages/utils/ttyd/files/ttyd.init"
 check "prepare-config does not duplicate diffconfig symbols" not_contains scripts/prepare-config.sh "CONFIG_DEVEL=y"
 check "config selects quickfile" contains config/x86_64.config "CONFIG_PACKAGE_luci-app-quickfile=y"
-check "feed key has a single source" contains .github/workflows/build.yml "cp .github/keys/key-build.pem openwrt/files/etc/apk/keys/"
+check "feed key has a single source" contains build.sh "cp .github/keys/key-build.pem"
 
 kmod_published_fixture() {
     local bin="$tmp_dir/fakebin2"

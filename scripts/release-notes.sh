@@ -7,6 +7,9 @@ source_sha="${SOURCE_SHA:-unknown}"
 kernel_version="${KERNEL_VERSION:-unknown}"
 firmware_date="${FIRMWARE_DATE:-unknown}"
 upload_dir="${UPLOAD_DIR:-upload}"
+release_title="${RELEASE_TITLE:-x86_64}"
+config_path="${CONFIG_PATH:-config/x86_64.config}"
+flashing_note="${FLASHING_NOTE:-Use the \`combined-efi\` image for UEFI boot and the plain \`combined\` image for legacy BIOS boot.}"
 
 human_size() {
     local bytes="$1"
@@ -19,9 +22,9 @@ human_size() {
 }
 
 {
-    echo "# x86_64"
+    echo "# $release_title"
     echo
-    echo "Manual GitHub Actions build of x86_64 firmware (${firmware_date}, kernel ${kernel_version})."
+    echo "Manual GitHub Actions build of $release_title firmware (${firmware_date}, kernel ${kernel_version})."
     echo
     echo "## Source"
     echo
@@ -36,7 +39,7 @@ human_size() {
     echo "- \`CONFIG_ALL_KMODS=y\`"
     echo "- \`CONFIG_ALL_NONSHARED=y\`"
     echo
-    echo "The base diffconfig is \`config/x86_64.config\` in this repository;"
+    echo "The base diffconfig is \`$config_path\` in this repository;"
     echo "the expanded \`.config\` used for this build is attached below."
     echo
     echo "## Files"
@@ -60,8 +63,7 @@ human_size() {
     echo
     echo "## Flashing"
     echo
-    echo "Use the \`combined-efi\` image for UEFI boot and the plain \`combined\`"
-    echo "image for legacy BIOS boot. Back up your configuration first; flashing"
+    echo "$flashing_note Back up your configuration first; flashing"
     echo "is at your own risk."
 } >"$output_file"
 

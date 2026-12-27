@@ -2,18 +2,28 @@
 # First-boot defaults adapted from sbwml/default-settings; runs once.
 
 distfeeds=/etc/apk/repositories.d/distfeeds.list
+target=$(sed -n "s/^DISTRIB_TARGET='\(.*\)'/\1/p" /etc/openwrt_release)
 
-# kmod feed: the folder name is the exact kernel version.
+# kmod feed is x86_64-only; mediatek folders do not exist and would 404.
 sed -i '/targets/d' "$distfeeds"
 {
-    echo "https://kmod.tatalvpai.vip/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb"
+    case "$target" in
+    x86/64)
+        echo "https://kmod.tatalvpai.vip/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb"
+        ;;
+    esac
     # extra packages
     echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
     echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
 } >>"$distfeeds"
 
-# firewall software offloading
+# Mediatek PPE/WED needs hardware offloading; x86 has no such engine.
 uci set firewall.@defaults[0].flow_offloading='1'
+case "$target" in
+mediatek/*)
+    uci set firewall.@defaults[0].flow_offloading_hw='1'
+    ;;
+esac
 uci commit firewall
 
 # argon light mode
@@ -78,9 +88,13 @@ uci set nginx._lan.access_log='off; # logd openwrt'
 uci commit nginx
 service nginx restart
 
-# ota index: never clobber a user-configured api_url on upgrade.
-[ -n "$(uci -q get ota.config.api_url)" ] ||
-    uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
-uci -q commit ota
+# OTA index is x86_64-only; never clobber a user-configured api_url.
+case "$target" in
+x86/64)
+    [ -n "$(uci -q get ota.config.api_url)" ] ||
+        uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
+    uci -q commit ota
+    ;;
+esac
 
 exit 0
