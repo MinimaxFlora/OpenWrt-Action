@@ -246,9 +246,11 @@ But a release tag `kmod-7.4~<vermagic>-r1` is not a valid git ref,
 and GitHub rejected finalizing the release with HTTP 422 after the
 asset uploaded. The compile itself had succeeded; only publishing
 failed. sbwml's convention is the answer: archive asset names
-replace `~` with `-`
-(`x86_64-7.4-<vermagic>-r1.tar.gz`), and here the tag is the fixed
-`kmod-snapshot`. Rules: never put `~` in a tag or asset name; never
+replace `~` with `-` and carry the target prefix
+(`x86_64-7.4-<vermagic>-r1.tar.gz`,
+`mediatek_filogic-7.4-<vermagic>-r1.tar.gz`), and here both targets
+share the one fixed `kmod-snapshot` tag, accumulating archives by
+target and vermagic. Rules: never put `~` in a tag or asset name; never
 rename the vermagic folder itself, or kmod apk dependencies stop
 matching the kernel; build the asset name in one place
 (`KMOD_ARCHIVE` from `scripts/kmod-collect.sh`) so the pack step and
@@ -265,7 +267,12 @@ OTA matching and user expectations.
 
 Fix the generating code so the next build publishes correctly.
 Hand-editing a release hides the bug and the next build reintroduces
-it. Cleanup never deletes the fixed `x86_64` or `kmod-*` releases.
+it. Cleanup never deletes the fixed `x86_64`, `mediatek_filogic`, or
+`kmod-*` releases (including the shared `kmod-snapshot`). Kmod
+publishing only adds an archive or replaces the same-named one; it
+never deletes the shared release, the other target's assets, or old
+kernels' assets, and a new kernel only adds — old assets and old
+vermagic folders stay forever.
 
 ## Pages, domains, and cross-repository sync
 
@@ -273,9 +280,13 @@ it. Cleanup never deletes the fixed `x86_64` or `kmod-*` releases.
 
 The kmod feed (kmod.tatalvpai.vip) and the OTA index
 (api.tatalvpai.vip) cannot both be Pages sites of this repository.
-They are split: this repository serves only the OTA `api` branch;
-`MinimaxFlora/openwrt_core` downloads the `kmod-snapshot` archive
-and serves the accumulating kmod feed. A `CNAME` file in a branch
+They are split: this repository serves only the OTA `api` branch
+(one index shared by both targets; each build merges its own device
+entries and must not drop the other target's);
+`MinimaxFlora/openwrt_core` downloads the target-prefixed archives
+from the one shared `kmod-snapshot` release and serves the
+accumulating kmod feed under `x86_64/<kernel-version>/` and
+`mediatek_filogic/<kernel-version>/`. A `CNAME` file in a branch
 does not by itself bind the domain; the repository Pages settings
 and Cloudflare DNS must both point at the right site, and until
 that is done the feed URL returns 404 even though the branch
@@ -296,12 +307,15 @@ failure.
 
 ### Same vermagic means no kmod republish (by design)
 
-Kmod publishing is skipped when the exact vermagic folder already
-exists in `openwrt_core`. Adding a kmod package without a kernel
-change therefore does not republish it. To force republication,
-delete the folder from the `openwrt_core` `kmod` branch, then build.
-Old kernel folders are never deleted automatically; routers on old
-kernels keep working.
+Kmod publishing is skipped when the target's exact vermagic folder
+(`x86_64/7.4~<vermagic>-r1` / `mediatek_filogic/7.4~<vermagic>-r1`)
+already exists in `openwrt_core` — the target prefix matters, or the
+same vermagic published for one target would mask the other's missing
+folder. Adding a kmod package without a kernel change therefore does
+not republish it. To force republication, delete that target's folder
+from the `openwrt_core` `kmod` branch, then build. Old kernel
+folders and old release assets are never deleted automatically;
+routers on old kernels keep working.
 
 ## Firmware content traps
 
@@ -523,7 +537,8 @@ from plausibility.
 5. For cache changes: GHCR only, no `actions/cache` steps; no
    recursive deletes under `dl/`.
 6. For release changes: no `~` in tags or asset names; default
-   firmware names; cleanup still protects `x86_64` and `kmod-*`.
+   firmware names; cleanup still protects `x86_64`,
+   `mediatek_filogic`, and `kmod-*`.
 7. Push once, batched, no empty commits. Trigger a build only on
    the maintainer's explicit instruction, then watch it to the end:
    failure means read the retry log, fix the proven cause, and

@@ -51,11 +51,11 @@ kmod collect + published check sign/publish only on a new vermagic
 actions/upload-artifact@v7     14-day artifact
         |
         v
-release-notes.sh + delete old x86_64 release + publish x86_64 release
+release-notes.sh + delete old device release + publish device release
         |
         v
-OTA index -> api branch (api.tatalvpai.vip)
-kmod-snapshot -> repository_dispatch (sync) -> openwrt_core
+OTA index (merged per target) -> api branch (api.tatalvpai.vip)
+shared kmod-snapshot (accumulating) -> repository_dispatch (sync) -> openwrt_core
 ```
 
 ## Design decisions
@@ -63,8 +63,9 @@ kmod-snapshot -> repository_dispatch (sync) -> openwrt_core
 ### Manual builds only
 
 A full build takes hours, so `build.yml` accepts only `workflow_dispatch`.
-Pushes run the fast QC workflow. The build takes no inputs: the source
-branch, kernel, and release are fixed, so starting it is the only choice.
+Pushes run the fast QC workflow. The only input is the device choice
+(x86_64 or Ruijie X60 New): the source branch, kernel, and per-device
+release are fixed.
 
 ### Own dependency script
 
@@ -88,8 +89,9 @@ tarball still comes from the sbwml/openwrt-llvm-toolchain releases.
 
 ### Cache: GHCR only, no actions/cache
 
-There is exactly one cache: the GHCR image
-`ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest`, holding
+There is exactly one cache per target: the GHCR image
+`ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (mediatek:
+`openwrt-base-cache-mediatek_filogic`), holding
 zstd chunks (image layers, adapted from smallprogram/OpenWrtAction)
 of `build_dir/`, `staging_dir/`, and `dl/` whole, `dl/go-mod-cache`
 included. `toolchain.yml` writes it; `build.yml` and `debug.yml`
@@ -114,28 +116,42 @@ changes, or when a clean GHCR cache is wanted.
 
 ### Config
 
-`config/x86_64.config` is a minimal diffconfig and holds the fixed
-switches (`CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`,
+`config/x86_64.config` and `config/mediatek_filogic.config` are
+minimal diffconfigs holding the fixed switches
+(`CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`,
 `CONFIG_ALL_NONSHARED=y`, `CONFIG_DEVEL=y`,
 `CONFIG_BPF_TOOLCHAIN_HOST=y`). `prepare-config.sh` appends nothing,
-runs `make defconfig`, then asserts
-`CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y`. Failing here costs
-seconds instead of hours.
+runs `make defconfig`, then asserts the target symbol and
+`CONFIG_LINUX_7_4=y`. Failing here costs seconds instead of hours.
 
 ### Release naming
 
-The release tag and name are fixed as `x86_64`; each build deletes the
-previous release and its tag before publishing, so assets never
-accumulate. Firmware files keep their default build names
-(`zerowrt-x86-64-generic-*.img.gz`) with no date or kernel prefix.
+The firmware release tag and name are fixed per device (`x86_64` /
+`mediatek_filogic`); each build deletes the previous firmware release
+and its tag before publishing, so firmware assets never accumulate.
+Kmods are the opposite: both targets share the one fixed
+`kmod-snapshot` release, asset names carry the target prefix
+(`x86_64-7.4-<vermagic>-r1.tar.gz` /
+`mediatek_filogic-7.4-<vermagic>-r1.tar.gz`), and a publish only adds
+its own archive or replaces the same-named one — a new kernel only
+adds, and old assets and old vermagic folders are never deleted.
+Firmware files keep their default build
+names (`zerowrt-x86-64-generic-*.img.gz`,
+`zerowrt-mediatek-filogic-ruijie_rg-x60-new-*-sysupgrade.bin`) with no
+date or kernel prefix.
 
 ### One build for firmware and kmod
 
-Firmware and kmod come from the same compile, so `build.yml` collects
+Firmware and kmod come from the same compile, so each build collects
 the kmod feed after organizing firmware and checks the `kmod` branch
-of `MinimaxFlora/openwrt_core` for the exact vermagic folder. A new
-vermagic (or the first run, with no folder yet) signs and publishes
-the fixed `kmod-snapshot` release before the firmware release, then
+of `MinimaxFlora/openwrt_core` for the target's exact vermagic folder
+(`x86_64/7.4~<vermagic>-r1` / `mediatek_filogic/7.4~<vermagic>-r1`).
+A new vermagic (or the first run, with no folder yet) signs and
+appends its target-prefixed archive to the shared `kmod-snapshot`
+release (`scripts/kmod-publish.sh`: `gh release upload --clobber`,
+creating the release only when missing, so a tag the other target
+created first never blocks this one; `sha256sums` is then recomputed
+over every asset in the release) before the firmware release, then
 sends a `repository_dispatch` event (`event-type: sync`, like sbwml)
 to `MinimaxFlora/openwrt_core` so its sync workflow runs immediately.
 Cross-repository dispatch cannot use `GITHUB_TOKEN`; it needs the
@@ -143,10 +159,15 @@ Cross-repository dispatch cannot use `GITHUB_TOKEN`; it needs the
 with Contents read/write. The dispatch step is `continue-on-error`
 and `openwrt_core` also polls hourly, so a missing or expired token
 only delays the feed instead of blocking the firmware release.
-`openwrt_core` downloads that archive and serves the accumulating
-feed at kmod.tatalvpai.vip, keeping one Pages site per repository.
+`openwrt_core` downloads those archives and serves the accumulating
+feed at kmod.tatalvpai.vip under `x86_64/<kernel-version>/` and
+`mediatek_filogic/<kernel-version>/`, keeping one Pages site per
+repository.
 This repository's Pages site is only the OTA API on the `api` branch
-(api.tatalvpai.vip). An unchanged vermagic skips signing and
+(api.tatalvpai.vip): one index shared by both targets, where each
+build merges its own device entries (`scripts/ota-publish.sh` +
+`scripts/ota-index.py --merge`) and keeps the other target's. An
+unchanged vermagic skips signing and
 publishing entirely. The trade-off: adding a kmod package without a
 kernel change does not republish; delete the folder from the
 `openwrt_core` `kmod` branch to force it.
@@ -170,4 +191,4 @@ the verbose log is still uploaded as the `debug-log` artifact.
 
 Retention is enforced by `scripts/cleanup.sh` with the `gh` CLI, so no
 third-party deletion action receives write access. It is manual only,
-defaults to dry-run, and never deletes the fixed `x86_64` or `kmod-*` releases.
+defaults to dry-run, and never deletes the fixed `x86_64`, `mediatek_filogic`, or `kmod-*` releases.

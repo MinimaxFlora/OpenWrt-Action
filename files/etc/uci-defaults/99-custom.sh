@@ -4,14 +4,17 @@
 distfeeds=/etc/apk/repositories.d/distfeeds.list
 target=$(sed -n "s/^DISTRIB_TARGET='\(.*\)'/\1/p" /etc/openwrt_release)
 
-# kmod feed is x86_64-only; mediatek folders do not exist and would 404.
+# Signed kmods live under <target>/<kernel-version> on the feed site;
+# map DISTRIB_TARGET to that prefix so each target gets its own folder.
+kmod_target=
+case "$target" in
+x86/64) kmod_target=x86_64 ;;
+mediatek/filogic) kmod_target=mediatek_filogic ;;
+esac
 sed -i '/targets/d' "$distfeeds"
 {
-    case "$target" in
-    x86/64)
-        echo "https://kmod.tatalvpai.vip/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb"
-        ;;
-    esac
+    [ -z "$kmod_target" ] ||
+        echo "https://kmod.tatalvpai.vip/$kmod_target/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb"
     # extra packages
     echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
     echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
@@ -88,13 +91,9 @@ uci set nginx._lan.access_log='off; # logd openwrt'
 uci commit nginx
 service nginx restart
 
-# OTA index is x86_64-only; never clobber a user-configured api_url.
-case "$target" in
-x86/64)
-    [ -n "$(uci -q get ota.config.api_url)" ] ||
-        uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
-    uci -q commit ota
-    ;;
-esac
+# Both targets share one OTA index; never clobber a user-configured api_url.
+[ -n "$(uci -q get ota.config.api_url)" ] ||
+    uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
+uci -q commit ota
 
 exit 0

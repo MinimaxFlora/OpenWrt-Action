@@ -32,11 +32,11 @@
 - One diffconfig per device (`config/x86_64.config`, `config/mediatek_filogic.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - One cache only: the prebuilt tools/toolchain image on GHCR. No `actions/cache`, so no 10 GB repository cache limit to blow.
 - Every build publishes its fixed release (`x86_64` or `mediatek_filogic`, tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
-- A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64` or `mediatek_filogic` releases.
+- A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64`, `mediatek_filogic`, or shared `kmod-snapshot` releases.
 
 ## How to build
 
-1. First run **Build toolchain** once and pick the same device (Actions tab) to publish the prebuilt toolchain cache image to GHCR; rerun it only when the toolchain, gcc, or config changes. The firmware build also publishes signed kernel modules to https://kmod.tatalvpai.vip/ whenever the kernel vermagic changes; **Debug package** verbose-builds one package to surface its exact error.
+1. First run **Build toolchain** once and pick the same device (Actions tab) to publish the prebuilt toolchain cache image to GHCR; rerun it only when the toolchain, gcc, or config changes. The firmware build also publishes signed kernel modules whenever the kernel vermagic changes: both devices append their target-prefixed archive (`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz`) to the one shared accumulating `kmod-snapshot` release — only adding or same-name replacing, never deleting old kernels' assets — synced to https://kmod.tatalvpai.vip/x86_64/ and https://kmod.tatalvpai.vip/mediatek_filogic/; it also merges its device entry into the shared OTA index at https://api.tatalvpai.vip/openwrt-25.12.json without dropping the other device; **Debug package** verbose-builds one package to surface its exact error.
 2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt** and pick `x86_64` or `Ruijie X60 New`.
 3. Click **Run workflow**.
 4. Wait for the run to finish, then download the artifact or the release assets for the chosen device. The source branch and kernel are fixed.
@@ -65,11 +65,11 @@ Use the `combined-efi` image for UEFI boot and the plain `combined` image for le
 
 ## Cleanup
 
-The **Cleanup** workflow is manual only and defaults to dry-run, so the first run only prints what would be deleted. It keeps the newest 10 releases besides the fixed `x86_64` release, which it never deletes, and deletes completed workflow runs older than 30 days (always keeping the newest 10 runs per workflow). Adjust `keep_releases`, `keep_run_days`, and `dry_run` when starting it.
+The **Cleanup** workflow is manual only and defaults to dry-run, so the first run only prints what would be deleted. It keeps the newest 10 releases besides the fixed `x86_64`, `mediatek_filogic`, and `kmod-*` releases, which it never deletes, and deletes completed workflow runs older than 30 days (always keeping the newest 10 runs per workflow). Adjust `keep_releases`, `keep_run_days`, and `dry_run` when starting it.
 
 ## How it works
 
-The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, updates feeds, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the `x86_64` release, replacing the previous one. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
+The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, updates feeds, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the chosen device's release, replacing the previous one, plus its signed kmod archive on a new vermagic and its entry in the shared OTA index. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
 
 ## Documentation
 

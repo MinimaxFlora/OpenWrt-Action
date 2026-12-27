@@ -110,7 +110,7 @@ jobs:
         id: kmod
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/kmod-published.sh "$KMOD_VERSION"
+        run: bash scripts/kmod-published.sh "$KMOD_TARGET" "$KMOD_VERSION"
 
       # sbwml layout: key pair extracted into the openwrt tree, then
       # scripts/kmod-sign signs the index; apk key only, no opkg key.
@@ -137,24 +137,13 @@ jobs:
         if: steps.kmod.outputs.published != 'true'
         run: tar -zcf "$KMOD_ARCHIVE" -C kmod-feed "$KMOD_VERSION"
 
-      # The fixed kmod-snapshot tag is replaced so releases never accumulate.
-      - name: Remove previous kmod release
+      # Shared kmod-snapshot only gains or replaces this target's
+      # archive; the other target's and old kernels' assets stay.
+      - name: Publish kmod archive
         if: steps.kmod.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release delete "$KMOD_TAG" --yes --cleanup-tag || true
-
-      - name: Publish kmod release
-        if: steps.kmod.outputs.published != 'true'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ env.KMOD_TAG }}
-          name: ${{ env.KMOD_TAG }}
-          body: |
-            Signed x86_64 kernel modules for kernel ${{ env.KMOD_VERSION }}.
-            Source commit: ${{ env.SOURCE_SHA }}
-            Feed: https://kmod.tatalvpai.vip/${{ env.KMOD_VERSION }}/packages.adb (synced by MinimaxFlora/openwrt_core from this release)
-          files: ${{ env.KMOD_ARCHIVE }}
+        run: bash scripts/kmod-publish.sh "$KMOD_TARGET"
 
       # Cross-repository dispatch needs a PAT; GITHUB_TOKEN stays in-repo.
       # Failure must not block the firmware release: openwrt_core also
@@ -195,32 +184,8 @@ jobs:
           body_path: release-notes.md
           files: upload/*
 
-      # This repository serves only the OTA API site; kmod Pages live in openwrt_core.
+      # Shared with mediatek: merges this target into the one OTA index.
       - name: Publish OTA index to api Pages branch
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 scripts/ota-index.py upload \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/x86_64" \
-            "$OTA_VERSION" "$OTA_BUILD_DATE" > openwrt-25.12.json
-          site="$GITHUB_WORKSPACE/pages-site"
-          if git clone -q --depth 1 --branch api "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site" 2>/dev/null; then
-            echo "cloned existing Pages branch"
-          else
-            mkdir -p "$site"; git -C "$site" init -q -b api
-          fi
-          cp openwrt-25.12.json "$site/openwrt-25.12.json"
-          printf 'api.tatalvpai.vip\n' > "$site/CNAME"
-          # Listing CSS/JS are inlined into index.html; drop stale copies.
-          rm -f "$site/browse.css" "$site/browse.js"
-          cp .github/pages/favicon.ico "$site/"
-          touch -r "$site/openwrt-25.12.json" "$site/favicon.ico"
-          : > "$site/.nojekyll"
-          python3 .github/pages/make_index.py "$site" api.tatalvpai.vip api
-          cd "$site"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "ota: update index" || echo "index unchanged"
-          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" api
+        run: bash scripts/ota-publish.sh x86_64

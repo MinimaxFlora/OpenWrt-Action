@@ -62,15 +62,34 @@ assert set(triggers(build)) == {"workflow_call"}, triggers(build)
 assert "env" not in build  # target facts live in build.sh
 steps = build["jobs"]["build"]["steps"]
 publish = [step for step in steps if step.get("uses", "").startswith("softprops/")]
-assert len(publish) == 2
-assert publish[0]["with"]["tag_name"] == "${{ env.KMOD_TAG }}"
-assert publish[0]["with"]["name"] == "${{ env.KMOD_TAG }}"
-assert publish[0]["with"]["files"] == "${{ env.KMOD_ARCHIVE }}"
-assert publish[0]["if"] == "steps.kmod.outputs.published != 'true'"
-assert publish[1]["with"]["tag_name"] == "x86_64"
-assert publish[1]["with"]["name"] == "x86_64"
-assert "if" not in publish[1]
+assert len(publish) == 1
+assert publish[0]["with"]["tag_name"] == "x86_64"
+assert publish[0]["with"]["name"] == "x86_64"
+assert "if" not in publish[0]
+kmod_publish = [step for step in steps if step.get("name") == "Publish kmod archive"]
+assert len(kmod_publish) == 1
+assert kmod_publish[0]["run"] == 'bash scripts/kmod-publish.sh "$KMOD_TARGET"'
+assert kmod_publish[0]["if"] == "steps.kmod.outputs.published != 'true'"
 assert build["jobs"]["build"]["runs-on"] == "ubuntu-26.04"
+
+mediatek = load(".github/workflows/build-mediatek.yml")
+assert set(triggers(mediatek)) == {"workflow_call"}, triggers(mediatek)
+assert "env" not in mediatek  # target facts live in build.sh
+msteps = mediatek["jobs"]["build"]["steps"]
+mpublish = [step for step in msteps if step.get("uses", "").startswith("softprops/")]
+assert len(mpublish) == 1
+assert mpublish[0]["with"]["tag_name"] == "mediatek_filogic"
+assert "if" not in mpublish[0]
+mkmod_publish = [step for step in msteps if step.get("name") == "Publish kmod archive"]
+assert len(mkmod_publish) == 1
+assert mkmod_publish[0]["run"] == 'bash scripts/kmod-publish.sh "$KMOD_TARGET"'
+assert mkmod_publish[0]["if"] == "steps.kmod.outputs.published != 'true'"
+for wf_steps in (steps, msteps):
+    dispatch = [s for s in wf_steps if s.get("uses", "").startswith("peter-evans/")]
+    assert len(dispatch) == 1
+    assert dispatch[0]["continue-on-error"] is True
+    assert dispatch[0]["with"]["repository"] == "MinimaxFlora/openwrt_core"
+    assert dispatch[0]["with"]["event-type"] == "sync"
 
 cleanup = load(".github/workflows/cleanup.yml")
 assert set(triggers(cleanup)) == {"workflow_dispatch"}
@@ -183,14 +202,19 @@ check "toolchain entry offers device choice" contains .github/workflows/toolchai
 check "build workflow calls build.sh x86_64" contains .github/workflows/build-x86_64.yml "bash build.sh x86_64"
 check "mediatek workflow calls build.sh ruijie" contains .github/workflows/build-mediatek.yml "bash build.sh ruijie_x60_new"
 build_dispatch_x86() {
-    BUILD_DRY_RUN=1 bash build.sh x86_64 | grep -qx "CONFIG_FILE=config/x86_64.config" &&
-        BUILD_DRY_RUN=1 bash build.sh x86_64 | grep -qx "RELEASE_TAG=x86_64"
+    # Capture first: grep -q closing the pipe early would SIGPIPE build.sh.
+    local output
+    output="$(BUILD_DRY_RUN=1 bash build.sh x86_64)" || return 1
+    grep -qx "CONFIG_FILE=config/x86_64.config" <<<"$output" &&
+        grep -qx "RELEASE_TAG=x86_64" <<<"$output"
 }
 check "build.sh dispatch x86_64 env" build_dispatch_x86
 build_dispatch_ruijie() {
-    BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new | grep -qx "CONFIG_FILE=config/mediatek_filogic.config" &&
-        BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new | grep -qx "TARGET_BIN_DIR=mediatek/filogic" &&
-        BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new toolchain | grep -qx "BUILD_MODE=toolchain"
+    local output
+    output="$(BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new)" || return 1
+    grep -qx "CONFIG_FILE=config/mediatek_filogic.config" <<<"$output" &&
+        grep -qx "TARGET_BIN_DIR=mediatek/filogic" <<<"$output" &&
+        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new toolchain)"
 }
 check "build.sh dispatch ruijie env" build_dispatch_ruijie
 build_dispatch_invalid() {
@@ -206,7 +230,7 @@ check "previous x86_64 release is removed before publish" line_before .github/wo
 check "prepare-config has no switch env vars" not_contains scripts/prepare-config.sh "TESTING_KERNEL:-"
 check "cleanup never prunes kmod releases" contains scripts/cleanup.sh 'startswith("kmod-")'
 
-# Mediatek (Ruijie RG-X60 New) pipeline mirrors x86_64 without kmod/OTA publishing.
+# Mediatek (Ruijie RG-X60 New) pipeline mirrors x86_64, kmod/OTA included.
 mediatek_config_no_duplicates() {
     local dupes
     dupes="$(grep -E '^(# )?CONFIG_[A-Za-z0-9_-]+(=| is not set)' \
@@ -223,7 +247,18 @@ check "mediatek config has no x86 partsize" not_contains config/mediatek_filogic
 check "mediatek build is manual only" not_contains .github/workflows/build-mediatek.yml "push:"
 check "mediatek build uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
 check "mediatek build publishes its own tag" contains .github/workflows/build-mediatek.yml "tag_name: mediatek_filogic"
-check "mediatek build skips kmod publishing" not_contains .github/workflows/build-mediatek.yml "kmod-collect.sh"
+check "mediatek build collects kmods with its target prefix" contains .github/workflows/build-mediatek.yml "kmod-collect.sh openwrt kmod-feed mediatek/filogic mediatek_filogic"
+check "mediatek build shares the kmod publish script" contains .github/workflows/build-mediatek.yml "kmod-publish.sh \"\$KMOD_TARGET\""
+check "x86 build shares the kmod publish script" contains .github/workflows/build-x86_64.yml "kmod-publish.sh \"\$KMOD_TARGET\""
+check "kmod publish never deletes the shared release" not_contains scripts/kmod-publish.sh "release delete"
+check "kmod publish appends with clobber" contains scripts/kmod-publish.sh "release upload \"\$tag\" \"\$archive\" --repo \"\$GITHUB_REPOSITORY\" --clobber"
+check "kmod publish recomputes sha256sums" contains scripts/kmod-publish.sh "sha256sums"
+check "x86 workflow never deletes the kmod release" not_contains .github/workflows/build-x86_64.yml "gh release delete \"\$KMOD_TAG\""
+check "mediatek workflow never deletes the kmod release" not_contains .github/workflows/build-mediatek.yml "gh release delete \"\$KMOD_TAG\""
+check "mediatek build signs kmod with secret" contains .github/workflows/build-mediatek.yml "secrets.APK_PRIVATE_KEY"
+check "mediatek build dispatches sync to openwrt_core" contains .github/workflows/build-mediatek.yml "repository: MinimaxFlora/openwrt_core"
+check "mediatek build publishes OTA via shared script" contains .github/workflows/build-mediatek.yml "ota-publish.sh mediatek_filogic"
+check "x86 build publishes OTA via shared script" contains .github/workflows/build-x86_64.yml "ota-publish.sh x86_64"
 check "mediatek toolchain uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
 check "cleanup never prunes mediatek release" contains scripts/cleanup.sh '"mediatek_filogic"'
 
@@ -443,6 +478,8 @@ kmod_collect_fixture() {
         "$tmp_dir/kmod-env" || return 1
     grep -qx "KMOD_TAG=kmod-snapshot" \
         "$tmp_dir/kmod-env" || return 1
+    grep -qx "KMOD_TARGET=x86_64" \
+        "$tmp_dir/kmod-env" || return 1
     grep -qx "KMOD_ARCHIVE=x86_64-7.4-e280e3a6bd67c0301e839f6972c44dc1-r1.tar.gz" \
         "$tmp_dir/kmod-env" || return 1
     ! grep -q "KMOD_ARCHIVE=.*~" "$tmp_dir/kmod-env" || return 1
@@ -452,6 +489,111 @@ kmod_collect_fixture() {
 check "kmod-collect names folder by kernel vermagic" kmod_collect_fixture
 check "kmod archive name has no tilde version" not_contains .github/workflows/build-x86_64.yml "x86_64-\$KMOD_VERSION"
 check "kmod release files use the dash archive name" not_contains .github/workflows/build-x86_64.yml "x86_64-\${{ env.KMOD_VERSION }}"
+
+kmod_collect_mediatek_fixture() {
+    local src="$tmp_dir/kmod-src-mediatek"
+    local out="$tmp_dir/kmod-feed-mediatek"
+    local bin="$src/bin/targets/mediatek/filogic"
+    mkdir -p "$bin/packages"
+    printf 'kernel - 7.4~0123456789abcdef0123456789abcdef-r1\n' >"$bin/fw.manifest"
+    echo apk >"$bin/packages/kmod-foo-7.4.apk"
+    GITHUB_ENV="$tmp_dir/kmod-env-mediatek" \
+        bash scripts/kmod-collect.sh "$src" "$out" \
+        mediatek/filogic mediatek_filogic >/dev/null || return 1
+    # Both targets share the one kmod-snapshot tag; only the prefix differs.
+    grep -qx "KMOD_TAG=kmod-snapshot" "$tmp_dir/kmod-env-mediatek" || return 1
+    grep -qx "KMOD_TARGET=mediatek_filogic" "$tmp_dir/kmod-env-mediatek" || return 1
+    grep -qx "KMOD_ARCHIVE=mediatek_filogic-7.4-0123456789abcdef0123456789abcdef-r1.tar.gz" \
+        "$tmp_dir/kmod-env-mediatek" || return 1
+    test -f "$out/7.4~0123456789abcdef0123456789abcdef-r1/kmod-foo-7.4.apk"
+}
+check "kmod-collect mediatek uses its bin dir and prefix, shared tag" kmod_collect_mediatek_fixture
+
+ota_index_fixture() {
+    local x86_upload="$tmp_dir/ota-x86-upload"
+    local mediatek_upload="$tmp_dir/ota-mediatek-upload"
+    mkdir -p "$x86_upload" "$mediatek_upload"
+    echo bios >"$x86_upload/zerowrt-x86-64-generic-squashfs-combined.img.gz"
+    echo efi >"$x86_upload/zerowrt-x86-64-generic-squashfs-combined-efi.img.gz"
+    echo sysupgrade >"$mediatek_upload/zerowrt-mediatek-filogic-ruijie_rg-x60-new-squashfs-sysupgrade.bin"
+    # Default target stays x86_64 with its two unchanged entries.
+    python3 scripts/ota-index.py "$x86_upload" \
+        "https://example.test/releases/download/x86_64" 25.12.7 1700000000 \
+        >"$tmp_dir/ota-x86.json" || return 1
+    # Mediatek merges into the x86 index without dropping its entries.
+    python3 scripts/ota-index.py "$mediatek_upload" \
+        "https://example.test/releases/download/mediatek_filogic" 25.12.7 1700000100 \
+        --target mediatek_filogic --merge "$tmp_dir/ota-x86.json" \
+        >"$tmp_dir/ota-merged.json" || return 1
+    # A later x86 build replaces only its own entries, keeping mediatek.
+    echo bios2 >"$x86_upload/zerowrt-x86-64-generic-squashfs-combined.img.gz"
+    python3 scripts/ota-index.py "$x86_upload" \
+        "https://example.test/releases/download/x86_64" 25.12.8 1700000200 \
+        --target x86_64 --merge "$tmp_dir/ota-merged.json" \
+        >"$tmp_dir/ota-remerged.json" || return 1
+    python3 - "$tmp_dir/ota-x86.json" "$tmp_dir/ota-merged.json" \
+        "$tmp_dir/ota-remerged.json" <<'PYEOF'
+import hashlib
+import json
+import sys
+
+x86, merged, remerged = (json.load(open(path)) for path in sys.argv[1:4])
+assert set(x86["devices"]) == {"x86_64+bios", "x86_64+efi"}
+bios = x86["devices"]["x86_64+bios"]
+assert bios["target"] == "x86/64" and bios["label"] == "x86-64 (BIOS)"
+assert bios["variant"] == "bios" and bios["build_date"] == 1700000000
+assert bios["url"].endswith("/x86_64/zerowrt-x86-64-generic-squashfs-combined.img.gz")
+assert x86["devices"]["x86_64+efi"]["variant"] == "efi"
+assert set(merged["devices"]) == {"x86_64+bios", "x86_64+efi", "ruijie_rg-x60-new"}
+assert merged["devices"]["x86_64+bios"] == bios  # other target untouched
+ruijie = merged["devices"]["ruijie_rg-x60-new"]
+assert ruijie["target"] == "mediatek/filogic"
+assert ruijie["label"] == "Ruijie RG-X60 New"
+assert ruijie["file"].endswith("-sysupgrade.bin")
+assert ruijie["url"].endswith("/mediatek_filogic/" + ruijie["file"])
+assert ruijie["sha256"] == hashlib.sha256(b"sysupgrade\n").hexdigest()
+assert set(remerged["devices"]) == set(merged["devices"])
+assert remerged["devices"]["ruijie_rg-x60-new"] == ruijie
+assert remerged["devices"]["x86_64+bios"]["version"] == "25.12.8"
+assert remerged["devices"]["x86_64+bios"]["sha256"] != bios["sha256"]
+PYEOF
+}
+check "ota-index mediatek entry merges without dropping x86 entries" ota_index_fixture
+
+ota_publish_fixture() {
+    local remote="$tmp_dir/ota-remote.git"
+    local seed="$tmp_dir/ota-seed"
+    local upload="$tmp_dir/ota-publish-upload"
+    git init -q --bare "$remote" || return 1
+    git init -q -b api "$seed" || return 1
+    git -C "$seed" config user.name test
+    git -C "$seed" config user.email test@example.com
+    # Seed the api branch with an existing x86-only index.
+    python3 scripts/ota-index.py "$tmp_dir/ota-x86-upload" \
+        "https://example.test/releases/download/x86_64" 25.12.7 1700000000 \
+        >"$seed/openwrt-25.12.json" || return 1
+    git -C "$seed" add -A
+    git -C "$seed" commit -q -m seed || return 1
+    git -C "$seed" push -q "$remote" api || return 1
+    mkdir -p "$upload"
+    echo sysupgrade >"$upload/zerowrt-mediatek-filogic-ruijie_rg-x60-new-squashfs-sysupgrade.bin"
+    OTA_REMOTE_URL="$remote" OTA_SITE_DIR="$tmp_dir/ota-site" \
+        UPLOAD_DIR="$upload" OTA_VERSION=25.12.7 OTA_BUILD_DATE=1700000100 \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+        bash scripts/ota-publish.sh mediatek_filogic >/dev/null || return 1
+    git --git-dir="$remote" show api:openwrt-25.12.json \
+        >"$tmp_dir/ota-published.json" || return 1
+    git --git-dir="$remote" show api:CNAME | grep -qx "api.tatalvpai.vip" || return 1
+    python3 - "$tmp_dir/ota-published.json" <<'PYEOF'
+import json
+import sys
+
+index = json.load(open(sys.argv[1]))
+assert set(index["devices"]) == {"x86_64+bios", "x86_64+efi", "ruijie_rg-x60-new"}
+assert index["devices"]["ruijie_rg-x60-new"]["target"] == "mediatek/filogic"
+PYEOF
+}
+check "ota-publish merges into the existing api branch" ota_publish_fixture
 
 check "build restores GHCR cache" contains build.sh "cache-restore.sh"
 check "toolchain saves GHCR cache" contains build.sh "cache-save.sh"
@@ -468,10 +610,11 @@ check "cache save packs dl whole" not_contains scripts/cache-save.sh "--exclude=
 check "build signs kmod with secret" contains .github/workflows/build-x86_64.yml "secrets.APK_PRIVATE_KEY"
 check "build leaves host CXX to packages" not_contains .github/workflows/build-x86_64.yml "export CXX="
 check "debug leaves host CXX to packages" not_contains .github/workflows/debug.yml "export CXX="
-check "kmod release notes point at the feed domain" contains .github/workflows/build-x86_64.yml "kmod.tatalvpai.vip"
+check "kmod release notes point at the target feed folder" contains scripts/kmod-publish.sh "kmod.tatalvpai.vip/\$target/\$version/packages.adb"
 check "build does not publish kmod pages" not_contains .github/workflows/build-x86_64.yml "Publish kmod feed to Pages"
-check "ota index publishes to the api branch" contains .github/workflows/build-x86_64.yml "--branch api"
-check "api pages domain is fixed" contains .github/workflows/build-x86_64.yml "api.tatalvpai.vip"
+check "ota publish clones the api branch" contains scripts/ota-publish.sh "--branch api"
+check "ota publish merges the existing index" contains scripts/ota-publish.sh "--merge"
+check "api pages domain is fixed" contains scripts/ota-publish.sh "api.tatalvpai.vip"
 check "pages workflow deploys the api branch" contains .github/workflows/pages.yml "ref: api"
 pages_index_fixture() {
     local site="$tmp_dir/pages-site"
@@ -495,14 +638,18 @@ pages_index_fixture() {
     grep -Fq 'href="/favicon.ico"' "$site/index.html"
 }
 check "pages index hides listing assets but inlines css and js" pages_index_fixture
-check "api site does not copy listing css" not_contains .github/workflows/build-x86_64.yml "pages/browse.css"
-check "api site does not copy listing js" not_contains .github/workflows/build-x86_64.yml "pages/browse.js"
-check "api site drops stale listing assets" contains .github/workflows/build-x86_64.yml "rm -f \"\$site/browse.css\" \"\$site/browse.js\""
+check "api site does not copy listing css" not_contains scripts/ota-publish.sh "pages/browse.css"
+check "api site does not copy listing js" not_contains scripts/ota-publish.sh "pages/browse.js"
+check "api site drops stale listing assets" contains scripts/ota-publish.sh "rm -f \"\$site/browse.css\" \"\$site/browse.js\""
 check "kmod published check targets openwrt_core" contains scripts/kmod-published.sh "MinimaxFlora/openwrt_core"
 check "build dispatches sync to openwrt_core" contains .github/workflows/build-x86_64.yml "repository: MinimaxFlora/openwrt_core"
 check "dispatch event type is sync" contains .github/workflows/build-x86_64.yml "event-type: sync"
 check "dispatch uses the workflow token secret" contains .github/workflows/build-x86_64.yml "secrets.WORKFLOW_TOKEN"
 check "firmware overlay presets kmod feed" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip"
+check "first boot maps x86 target to kmod folder" contains files/etc/uci-defaults/99-custom.sh "x86/64) kmod_target=x86_64"
+check "first boot maps mediatek target to kmod folder" contains files/etc/uci-defaults/99-custom.sh "mediatek/filogic) kmod_target=mediatek_filogic"
+check "first boot kmod feed uses target prefix" contains files/etc/uci-defaults/99-custom.sh "kmod.tatalvpai.vip/\$kmod_target/"
+check "first boot ota url has no x86 guard" not_contains files/etc/uci-defaults/99-custom.sh "x86_64-only"
 check "first boot enables flow offloading" contains files/etc/uci-defaults/99-custom.sh "firewall.@defaults[0].flow_offloading='1'"
 check "mediatek first boot enables hardware offloading" contains files/etc/uci-defaults/99-custom.sh "firewall.@defaults[0].flow_offloading_hw='1'"
 check "first boot distinguishes target" contains files/etc/uci-defaults/99-custom.sh "mediatek/*)"
@@ -535,6 +682,7 @@ kmod_published_fixture() {
     mkdir -p "$bin"
     cat >"$bin/gh" <<'EOF'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >>"$FAKE_GH_ARGS"
 if [[ "$FAKE_GH_RESULT" == "ok" ]]; then
     exit 0
 elif [[ "$FAKE_GH_RESULT" == "missing" ]]; then
@@ -547,24 +695,189 @@ fi
 EOF
     chmod +x "$bin/gh"
     local out="$tmp_dir/kmod-published-out"
+    local args="$tmp_dir/kmod-published-args"
     : >"$out"
-    PATH="$bin:$PATH" FAKE_GH_RESULT=ok GH_TOKEN=t \
+    : >"$args"
+    PATH="$bin:$PATH" FAKE_GH_RESULT=ok FAKE_GH_ARGS="$args" GH_TOKEN=test-token \
         GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action GITHUB_OUTPUT="$out" \
-        bash scripts/kmod-published.sh "7.4~abc123-r1" >/dev/null || return 1
+        bash scripts/kmod-published.sh mediatek_filogic "7.4~abc123-r1" >/dev/null || return 1
     grep -qx "published=true" "$out" || return 1
+    # The check path carries the target prefix, so the same vermagic
+    # published for x86_64 cannot mask a missing mediatek folder.
+    grep -Fq "contents/mediatek_filogic/7.4~abc123-r1/packages.adb?ref=kmod" "$args" || return 1
     : >"$out"
-    PATH="$bin:$PATH" FAKE_GH_RESULT=missing GH_TOKEN=t \
+    : >"$args"
+    PATH="$bin:$PATH" FAKE_GH_RESULT=missing FAKE_GH_ARGS="$args" GH_TOKEN=test-token \
         GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action GITHUB_OUTPUT="$out" \
-        bash scripts/kmod-published.sh "7.4~abc123-r1" >/dev/null || return 1
+        bash scripts/kmod-published.sh x86_64 "7.4~abc123-r1" >/dev/null || return 1
     grep -qx "published=false" "$out" || return 1
-    ! PATH="$bin:$PATH" FAKE_GH_RESULT=auth GH_TOKEN=t \
+    grep -Fq "contents/x86_64/7.4~abc123-r1/packages.adb?ref=kmod" "$args" || return 1
+    ! PATH="$bin:$PATH" FAKE_GH_RESULT=auth FAKE_GH_ARGS="$args" GH_TOKEN=test-token \
         GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
-        bash scripts/kmod-published.sh "7.4~abc123-r1" >/dev/null 2>&1 || return 1
-    ! PATH="$bin:$PATH" FAKE_GH_RESULT=ok GH_TOKEN=t \
+        bash scripts/kmod-published.sh x86_64 "7.4~abc123-r1" >/dev/null 2>&1 || return 1
+    ! PATH="$bin:$PATH" FAKE_GH_RESULT=ok FAKE_GH_ARGS="$args" GH_TOKEN=test-token \
         GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
-        bash scripts/kmod-published.sh "../evil" >/dev/null 2>&1
+        bash scripts/kmod-published.sh x86_64 "../evil" >/dev/null 2>&1 || return 1
+    ! PATH="$bin:$PATH" FAKE_GH_RESULT=ok FAKE_GH_ARGS="$args" GH_TOKEN=test-token \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+        bash scripts/kmod-published.sh "../evil" "7.4~abc123-r1" >/dev/null 2>&1
 }
-check "kmod-published distinguishes published, missing, and auth errors" kmod_published_fixture
+check "kmod-published checks the target-prefixed folder" kmod_published_fixture
+
+# Fake gh release store: one shared kmod-snapshot directory of assets.
+kmod_publish_fixture() {
+    local bin="$tmp_dir/fakebin3"
+    local store="$tmp_dir/kmod-release-store"
+    local log="$tmp_dir/kmod-publish-log"
+    local work="$tmp_dir/kmod-publish-work"
+    mkdir -p "$bin" "$work"
+    : >"$log"
+    cat >"$bin/gh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$FAKE_GH_LOG"
+[[ "$1" == "release" ]] || exit 99
+cmd="$2"
+shift 2
+tag="$1"
+shift
+dir=""
+notes=""
+files=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --repo | --title | --json)
+        shift 2
+        ;;
+    --dir)
+        dir="$2"
+        shift 2
+        ;;
+    --notes)
+        notes="$2"
+        shift 2
+        ;;
+    --clobber)
+        shift
+        ;;
+    *)
+        files+=("$1")
+        shift
+        ;;
+    esac
+done
+release_dir="$FAKE_RELEASE_STORE/$tag"
+case "$cmd" in
+view)
+    if [[ -d "$release_dir" ]]; then
+        echo "{\"tagName\":\"$tag\"}"
+    else
+        echo "release not found" >&2
+        exit 1
+    fi
+    ;;
+create)
+    if [[ -d "$release_dir" ]]; then
+        echo "a release with the same tag name already exists" >&2
+        exit 1
+    fi
+    mkdir -p "$release_dir"
+    if [[ -n "${FAKE_CREATE_RACE:-}" && ! -e "$FAKE_RELEASE_STORE/.raced" ]]; then
+        # The other target won the create race with its own archive.
+        touch "$FAKE_RELEASE_STORE/.raced"
+        echo race >"$release_dir/x86_64-7.4-11111111111111111111111111111111-r1.tar.gz"
+        echo "a release with the same tag name already exists" >&2
+        exit 1
+    fi
+    for f in "${files[@]}"; do cp "$f" "$release_dir/"; done
+    printf '%s' "$notes" >"$release_dir/.notes"
+    ;;
+upload)
+    [[ -d "$release_dir" ]] || exit 1
+    for f in "${files[@]}"; do cp "$f" "$release_dir/"; done
+    ;;
+download)
+    [[ -d "$release_dir" ]] || exit 1
+    mkdir -p "$dir"
+    for f in "$release_dir"/*; do cp "$f" "$dir/"; done
+    ;;
+edit)
+    [[ -d "$release_dir" ]] || exit 1
+    printf '%s' "$notes" >"$release_dir/.notes"
+    ;;
+*)
+    echo "unexpected gh release command: $cmd" >&2
+    exit 99
+    ;;
+esac
+EOF
+    chmod +x "$bin/gh"
+    local x86_old="x86_64-7.4-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-r1.tar.gz"
+    local x86_new="x86_64-7.4-cccccccccccccccccccccccccccccccc-r1.tar.gz"
+    local mtk="mediatek_filogic-7.4-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-r1.tar.gz"
+    echo x86-old >"$work/$x86_old"
+    echo x86-new >"$work/$x86_new"
+    echo mtk-v1 >"$work/$mtk"
+    publish() {
+        PATH="$bin:$PATH" FAKE_GH_LOG="$log" FAKE_RELEASE_STORE="$store" \
+            GH_TOKEN=test-token \
+            GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+            KMOD_TAG=kmod-snapshot KMOD_ARCHIVE="$work/$2" \
+            KMOD_VERSION="$3" SOURCE_SHA=deadbeef \
+            bash scripts/kmod-publish.sh "$1" >/dev/null
+    }
+    sums_ok() {
+        (cd "$store/kmod-snapshot" && sha256sum -c --quiet sha256sums)
+    }
+    # First publish creates the shared release.
+    publish x86_64 "$x86_old" "7.4~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-r1" || return 1
+    test -f "$store/kmod-snapshot/$x86_old" || return 1
+    sums_ok || return 1
+    grep -Fq "kmod.tatalvpai.vip/x86_64/7.4~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-r1/packages.adb" \
+        "$store/kmod-snapshot/.notes" || return 1
+    # Mediatek appends to the tag x86_64 already created; it must not
+    # be blocked, and the x86_64 archive must survive.
+    publish mediatek_filogic "$mtk" "7.4~bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-r1" || return 1
+    test -f "$store/kmod-snapshot/$x86_old" || return 1
+    test -f "$store/kmod-snapshot/$mtk" || return 1
+    grep -qx ".*  $x86_old" "$store/kmod-snapshot/sha256sums" || return 1
+    grep -qx ".*  $mtk" "$store/kmod-snapshot/sha256sums" || return 1
+    sums_ok || return 1
+    grep -Fq "kmod.tatalvpai.vip/mediatek_filogic/7.4~bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-r1/packages.adb" \
+        "$store/kmod-snapshot/.notes" || return 1
+    # A new kernel only adds its archive; old vermagic assets stay.
+    publish x86_64 "$x86_new" "7.4~cccccccccccccccccccccccccccccccc-r1" || return 1
+    test -f "$store/kmod-snapshot/$x86_old" || return 1
+    test -f "$store/kmod-snapshot/$x86_new" || return 1
+    test -f "$store/kmod-snapshot/$mtk" || return 1
+    [[ "$(wc -l <"$store/kmod-snapshot/sha256sums")" -eq 3 ]] || return 1
+    sums_ok || return 1
+    # Republishing the same name replaces only that asset.
+    echo mtk-v2 >"$work/$mtk"
+    publish mediatek_filogic "$mtk" "7.4~bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-r1" || return 1
+    grep -qx "mtk-v2" "$store/kmod-snapshot/$mtk" || return 1
+    grep -qx "x86-old" "$store/kmod-snapshot/$x86_old" || return 1
+    sums_ok || return 1
+    # Nothing was ever deleted, and appends used --clobber.
+    ! grep -q "release delete" "$log" || return 1
+    grep -q "release upload kmod-snapshot .* --clobber" "$log" || return 1
+    # A create race against the other target falls back to appending.
+    local race_store="$tmp_dir/kmod-release-race"
+    PATH="$bin:$PATH" FAKE_GH_LOG="$log" FAKE_RELEASE_STORE="$race_store" \
+        FAKE_CREATE_RACE=1 GH_TOKEN=test-token \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+        KMOD_TAG=kmod-snapshot KMOD_ARCHIVE="$work/$mtk" \
+        KMOD_VERSION="7.4~bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-r1" \
+        bash scripts/kmod-publish.sh mediatek_filogic >/dev/null || return 1
+    test -f "$race_store/kmod-snapshot/$mtk" || return 1
+    test -f "$race_store/kmod-snapshot/x86_64-7.4-11111111111111111111111111111111-r1.tar.gz" || return 1
+    (cd "$race_store/kmod-snapshot" && sha256sum -c --quiet sha256sums)
+}
+check "kmod-publish appends to the shared release, never deletes" kmod_publish_fixture
+
+no_independent_kmod_tag() {
+    ! grep -rIn --exclude-dir=.git --exclude=run.sh "kmod-mediatek" . >/dev/null 2>&1
+}
+check "no independent mediatek kmod tag remains" no_independent_kmod_tag
 
 debug_resolve_fixture() {
     local src="$tmp_dir/debug-src"

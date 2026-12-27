@@ -32,11 +32,11 @@
 - 설정 정보 출처는 장치별 diffconfig(`config/x86_64.config`, `config/mediatek_filogic.config`)이며, `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`를 포함합니다.
 - 캐시는 GHCR의 미리 빌드된 툴체인 이미지 하나뿐입니다. `actions/cache`를 쓰지 않아 저장소 10 GB 캐시 한도에 걸리지 않습니다.
 - 모든 빌드는 장치의 고정 릴리스(`x86_64` 또는 `mediatek_filogic`, 태그와 이름 동일)를 게시해 이전 릴리스를 교체하며, 기본 이름의 펌웨어 이미지, 매니페스트, 확장된 `.config`, 다운로드 후 바로 검증할 수 있는 `sha256sums`가 포함됩니다.
-- 별도의 정리 워크플로가 오래된 릴리스와 실행 기록을 삭제하며, 기본값은 드라이런이고 `x86_64`와 `mediatek_filogic` 릴리스는 절대 삭제하지 않습니다.
+- 별도의 정리 워크플로가 오래된 릴리스와 실행 기록을 삭제하며, 기본값은 드라이런이고 `x86_64`, `mediatek_filogic`, 공유 `kmod-snapshot` 릴리스는 절대 삭제하지 않습니다.
 
 ## 빌드 방법
 
-1. 먼저 Actions 탭에서 **Build toolchain**을 한 번 실행하고 같은 장치를 선택해 미리 빌드된 툴체인 캐시 이미지를 GHCR에 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다. 펌웨어 빌드는 커널 vermagic가 바뀔 때마다 서명된 커널 모듈을 https://kmod.tatalvpai.vip/에 게시합니다. **Debug package**는 단일 패키지를 상세 빌드해 정확한 오류를 보여줍니다.
+1. 먼저 Actions 탭에서 **Build toolchain**을 한 번 실행하고 같은 장치를 선택해 미리 빌드된 툴체인 캐시 이미지를 GHCR에 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다. 펌웨어 빌드는 커널 vermagic가 바뀔 때마다 서명된 커널 모듈을 게시합니다. 두 장치 모두 target 접두사가 붙은 아카이브(`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz`)를 공유되며 누적되는 하나의 `kmod-snapshot` 릴리스에 추가합니다(추가 또는 같은 이름 교체만 하며, 이전 커널 자산은 절대 삭제하지 않습니다). https://kmod.tatalvpai.vip/x86_64/와 https://kmod.tatalvpai.vip/mediatek_filogic/로 동기화되며, 자기 장치 항목을 공유 OTA 인덱스 https://api.tatalvpai.vip/openwrt-25.12.json에 병합합니다(다른 장치 항목은 지워지지 않습니다). **Debug package**는 단일 패키지를 상세 빌드해 정확한 오류를 보여줍니다.
 2. [Actions 탭](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)을 열고 **Build OpenWrt**를 선택하고 `x86_64` 또는 `Ruijie X60 New`를 고릅니다.
 3. **Run workflow**를 클릭합니다.
 4. 실행이 끝날 때까지 기다린 뒤 선택한 장치의 아티팩트나 릴리스 자산을 다운로드합니다. 소스 브랜치와 커널은 고정되어 있습니다.
@@ -65,11 +65,11 @@ UEFI 부팅에는 `combined-efi` 이미지를, 레거시 BIOS 부팅에는 일�
 
 ## 정리
 
-**Cleanup** 워크플로는 수동 전용이며 기본값이 드라이런이라 첫 실행에서는 삭제 대상만 출력합니다. 고정된 `x86_64` 릴리스(절대 삭제하지 않음)와 별도로 최신 릴리스 10개를 유지하고 30일보다 오래된 완료 실행 기록을 삭제합니다(각 워크플로의 최신 10개는 항상 유지). 시작할 때 `keep_releases`, `keep_run_days`, `dry_run`을 조정할 수 있습니다.
+**Cleanup** 워크플로는 수동 전용이며 기본값이 드라이런이라 첫 실행에서는 삭제 대상만 출력합니다. 고정된 `x86_64`, `mediatek_filogic`, `kmod-*` 릴리스(절대 삭제하지 않음)와 별도로 최신 릴리스 10개를 유지하고 30일보다 오래된 완료 실행 기록을 삭제합니다(각 워크플로의 최신 10개는 항상 유지). 시작할 때 `keep_releases`, `keep_run_days`, `dry_run`을 조정할 수 있습니다.
 
 ## 동작 방식
 
-빌드는 먼저 디스크 공간을 확보하고(인라인 free-disk 단계. 병합된 볼륨을 작업 공간에 마운트하므로 체크아웃보다 먼저 실행합니다), 이 저장소를 체크아웃하고, LLVM을 설치하고(인라인 단계), 러너 기본 apt 소스에서 빌드 의존성을 설치하고, OpenWrt 소스를 클론하고, feeds를 업데이트하고, GHCR 툴체인 캐시를 복원하고, 설정을 준비·검증하고, 소스를 다운로드하고, 컴파일하고(실패 시 단일 스레드 상세 출력으로 자동 재시도), 마지막으로 정리, 업로드하고 이전 릴리스를 교체하는 `x86_64` 릴리스를 게시합니다. 전체 흐름과 설계 결정은 [docs/architecture.md](docs/architecture.md)를 참고하세요.
+빌드는 먼저 디스크 공간을 확보하고(인라인 free-disk 단계. 병합된 볼륨을 작업 공간에 마운트하므로 체크아웃보다 먼저 실행합니다), 이 저장소를 체크아웃하고, LLVM을 설치하고(인라인 단계), 러너 기본 apt 소스에서 빌드 의존성을 설치하고, OpenWrt 소스를 클론하고, feeds를 업데이트하고, GHCR 툴체인 캐시를 복원하고, 설정을 준비·검증하고, 소스를 다운로드하고, 컴파일하고(실패 시 단일 스레드 상세 출력으로 자동 재시도), 마지막으로 정리, 업로드하고 이전 릴리스를 교체하는 선택한 장치의 릴리스를 게시합니다. vermagic가 바뀐 경우 서명된 커널 모듈 아카이브도 게시하고 공유 OTA 인덱스의 자기 항목을 갱신합니다. 전체 흐름과 설계 결정은 [docs/architecture.md](docs/architecture.md)를 참고하세요.
 
 ## 문서
 

@@ -18,20 +18,30 @@ carried forward. `dl/` timestamps are backdated so make does not
 rebuild over fresh tarballs. Pushing code never compiles firmware; it only
 runs QC.
 
-The same build also collects `bin/targets/x86/64/packages` as the
-kmod feed. When the exact kernel version folder (`7.4~<vermagic>-r1`)
+The same build also collects the target's `packages` directory
+(`bin/targets/x86/64/packages` or `bin/targets/mediatek/filogic/packages`)
+as the kmod feed. When the target's exact kernel version folder
+(`x86_64/7.4~<vermagic>-r1` or `mediatek_filogic/7.4~<vermagic>-r1`)
 is not on the `kmod` branch of `MinimaxFlora/openwrt_core` yet, it
 signs the apk index with the `APK_PRIVATE_KEY` secret and uploads
-`x86_64-7.4-<vermagic>-r1.tar.gz` (the asset name replaces the tilde
-with a dash, like sbwml) to the fixed `kmod-snapshot` release before
-the firmware release and sends a `repository_dispatch` `sync` event
-to `MinimaxFlora/openwrt_core` (via the `WORKFLOW_TOKEN` secret, a
-fine-grained PAT with Contents read/write on that repository only);
-`openwrt_core` then syncs that archive into the accumulating feed at
-https://kmod.tatalvpai.vip/ right away, with an hourly poll as
-fallback if the dispatch fails. This repository's
-own Pages site only serves the OTA index at
-https://api.tatalvpai.vip/openwrt-25.12.json from the `api` branch.
+`<target>-7.4-<vermagic>-r1.tar.gz` (the asset name replaces the tilde
+with a dash, like sbwml) into the one shared `kmod-snapshot` release
+both targets use, before the firmware release. The publish only adds
+that archive or replaces the same-named one (`gh release upload
+--clobber`, creating the release only when it does not exist yet);
+it never deletes the release, the other target's assets, or old
+kernels' assets, and `sha256sums` is recomputed over every asset in
+the release afterwards. It then sends a `repository_dispatch` `sync`
+event to `MinimaxFlora/openwrt_core` (via the `WORKFLOW_TOKEN`
+secret, a fine-grained PAT with Contents read/write on that
+repository only); `openwrt_core` then syncs the archives into the
+accumulating feed at https://kmod.tatalvpai.vip/x86_64/ and
+https://kmod.tatalvpai.vip/mediatek_filogic/ right away, with an
+hourly poll as fallback if the dispatch fails.
+This repository's own Pages site only serves the OTA index at
+https://api.tatalvpai.vip/openwrt-25.12.json from the `api` branch:
+one index shared by both targets, each build merging its own device
+entries and keeping the other target's (`scripts/ota-publish.sh`).
 An unchanged vermagic skips kmod publishing. Kmod packages only install on a kernel with the identical
 vermagic hash. The firmware overlay (`files/`) presets the public key
 and a first-boot script that writes the matching feed URL.
@@ -71,10 +81,11 @@ instead of cancelling each other.
    `.mod`/`.info`/source files are valid module-cache content).
 9. Compiles with `make -j$(nproc)`, retrying as `make -j1 V=s` on failure
    so the real error is visible in the log.
-10. Organizes firmware into `upload/`, publishes the kmod archive
-    when the vermagic is new, uploads the artifact, deletes the
-    previous `x86_64` release, publishes the new `x86_64` release,
-    and updates the OTA index on the `api` Pages branch.
+10. Organizes firmware into `upload/`, appends the kmod archive to
+    the shared `kmod-snapshot` when the vermagic is new, uploads
+    the artifact, deletes the
+    previous device release, publishes the new one, and merges its
+    entry into the shared OTA index on the `api` Pages branch.
 
 ## Local verification
 

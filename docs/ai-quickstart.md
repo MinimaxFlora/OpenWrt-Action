@@ -13,7 +13,8 @@
 
 ## What this is
 
-A build pipeline only: six workflows, thirteen shell scripts, one diffconfig,
+A build pipeline only: ten workflows, fourteen shell scripts in `scripts/`,
+two diffconfigs,
 five READMEs, and these docs. There is no OpenWrt source in this repository;
 the build clones `https://github.com/zerowrt/zerowrt.git` at run time.
 The x86 target defaults to kernel 6.18 and offers 7.4 as
@@ -27,8 +28,9 @@ source → feeds → `clone-extra-packages.sh` → GHCR toolchain
 restore (the only cache) → overlay →
 `prepare-config.sh` → config assertions →
 `make download` → compile → `organize-firmware.sh` → kmod collect and
-conditional publish → artifact upload → `release-notes.sh` → replace
-the `x86_64` release. Details in
+conditional publish (shared accumulating `kmod-snapshot`) → artifact upload →
+`release-notes.sh` → replace the device release → merge the device
+entry into the shared OTA index. Details in
 [`architecture.md`](architecture.md).
 
 ## Repository map
@@ -36,8 +38,8 @@ the `x86_64` release. Details in
 | Path | Role |
 | --- | --- |
 | `.github/workflows/build.yml` | Manual entry with device choice (x86_64 default / Ruijie X60 New). |
-| `.github/workflows/build-x86_64.yml` | Reusable x86_64 build; publishes kmod-snapshot on a new vermagic and the OTA api index. |
-| `.github/workflows/build-mediatek.yml` | Manual mediatek/filogic build; firmware release only, no kmod/OTA publishing. |
+| `.github/workflows/build-x86_64.yml` | Reusable x86_64 build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entries. |
+| `.github/workflows/build-mediatek.yml` | Reusable mediatek/filogic build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entry. |
 | `.github/workflows/toolchain-mediatek.yml` | Manual mediatek tools/toolchain prebuild into its own GHCR cache image. |
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
 | `.github/workflows/cleanup.yml` | Manual retention cleanup, dry-run by default. |
@@ -56,10 +58,13 @@ the `x86_64` release. Details in
 | `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
 | `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
-| `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder. |
-| `scripts/kmod-published.sh` | Check whether a vermagic folder is already in openwrt_core. |
+| `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder; both targets share the `kmod-snapshot` tag. |
+| `scripts/kmod-published.sh` | Check whether a target's vermagic folder is already in openwrt_core. |
+| `scripts/kmod-publish.sh` | Add/replace one target archive in the shared `kmod-snapshot` release and recompute its `sha256sums`; never deletes assets. |
 | `scripts/debug-resolve.sh` | Resolve a package name or path to its make target. |
 | `scripts/kmod-sign` | Sign kmod apk files and the packages.adb index. |
+| `scripts/ota-index.py` | Generate one target's OTA entries, merging the other target's from the existing index. |
+| `scripts/ota-publish.sh` | Publish the merged OTA index to the `api` Pages branch (shared by both builds). |
 | `files/` | Firmware overlay: 99-custom.sh first-boot defaults, sysctl tuning, root bashrc/profile (feed key copied from `.github/keys/`). |
 | `.github/pages/` | Directory-listing assets for the api site (shared with openwrt_core). |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
@@ -76,11 +81,21 @@ the `x86_64` release. Details in
 - Never use the upstream openwrt-build-setup action: it hardcodes noble
   (24.04) apt sources that break the `ubuntu-26.04` runner. Dependencies
   live in `scripts/install-dependencies.sh`.
-- The build takes no inputs: fixed `kernel-7.4` source branch, fixed
-  `x86_64` release tag and name, previous release replaced each build.
-- `config/x86_64.config` is the only config source, including
-  `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and
-  `CONFIG_ALL_NONSHARED=y`.
+- The build entry takes one device choice: fixed `kernel-7.4` source
+  branch, fixed per-device release tag and name (`x86_64` /
+  `mediatek_filogic`), previous release replaced each build. Kmod
+  kmod release is the one shared accumulating `kmod-snapshot` for
+  both targets: asset names are target-prefixed
+  (`x86_64-7.4-<vermagic>-r1.tar.gz` /
+  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz`), a publish only adds
+  or same-name replaces its own archive, old assets and old vermagic
+  folders are never deleted, and the feed layout is
+  `kmod.tatalvpai.vip/<x86_64|mediatek_filogic>/<kernel-version>/`.
+  Both builds also merge into one OTA index without dropping the
+  other target's entries.
+- `config/x86_64.config` and `config/mediatek_filogic.config` are the
+  config sources, including `CONFIG_TESTING_KERNEL=y`,
+  `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - Cleanup workflow inputs reach shell only through `env:`, never
   interpolated into `run:` scripts.
 - GHCR is the only cache (see `architecture.md` "Cache"): never add

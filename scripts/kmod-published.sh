@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-version="${1:?usage: kmod-published.sh <kernel-version>}"
+target="${1:?usage: kmod-published.sh <x86_64|mediatek_filogic> <kernel-version>}"
+version="${2:?usage: kmod-published.sh <x86_64|mediatek_filogic> <kernel-version>}"
 
-# The version reaches a URL path, so reject anything outside the vermagic shape.
+# The target and version reach a URL path, so keep both to known shapes.
+# The target prefix matters: the same vermagic under the other target
+# must not make this target skip its own publish.
+case "$target" in
+x86_64 | mediatek_filogic) ;;
+*)
+    echo "error: unexpected kmod target: $target" >&2
+    exit 1
+    ;;
+esac
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+~[0-9a-f]+-r[0-9]+$ ]]; then
     echo "error: unexpected kernel version: $version" >&2
     exit 1
@@ -14,7 +24,7 @@ kmod_repo="${KMOD_REPO:-MinimaxFlora/openwrt_core}"
 
 # The openwrt_core kmod branch is authoritative; Pages can lag behind it.
 output="$(gh api --silent \
-    "repos/$kmod_repo/contents/$version/packages.adb?ref=kmod" 2>&1)"
+    "repos/$kmod_repo/contents/$target/$version/packages.adb?ref=kmod" 2>&1)"
 status=$?
 if [[ "$status" -eq 0 ]]; then
     published=true
@@ -26,7 +36,7 @@ else
     exit 1
 fi
 
-echo "kmod $version already published: $published"
+echo "kmod $target/$version already published: $published"
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     echo "published=$published" >>"$GITHUB_OUTPUT"
 fi

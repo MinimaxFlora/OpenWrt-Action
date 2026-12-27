@@ -32,11 +32,11 @@
 - 每台裝置一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）是設定來源，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 與 `CONFIG_ALL_NONSHARED=y`。
 - 只有一個快取：GHCR 上的預編譯工具鏈映像。不用 `actions/cache`，不會撞上儲存庫 10 GB 快取上限。
 - 每次編譯都發布對應裝置的固定版本（`x86_64` 或 `mediatek_filogic`，標籤與名稱相同）並取代舊版本，附帶預設命名的韌體映像、清單檔案、展開後的 `.config`，以及下載後可直接驗證的 `sha256sums`。
-- 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，預設先演練不真刪，且永不刪除 `x86_64` 與 `mediatek_filogic` 版本。
+- 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，預設先演練不真刪，且永不刪除 `x86_64`、`mediatek_filogic` 與共用的 `kmod-snapshot` 版本。
 
 ## 如何編譯
 
-1. 先在 Actions 頁面執行一次 **Build toolchain** 並選擇同一裝置，將預編譯工具鏈快取映像發布到 GHCR；工具鏈、gcc 或設定變化時才需重跑。韌體編譯還會在核心 vermagic 變化時將簽名核心模組發布到 https://kmod.tatalvpai.vip/；**Debug package** 可詳細編譯單個套件以查看確切錯誤。
+1. 先在 Actions 頁面執行一次 **Build toolchain** 並選擇同一裝置，將預編譯工具鏈快取映像發布到 GHCR；工具鏈、gcc 或設定變化時才需重跑。韌體編譯還會在核心 vermagic 變化時發布簽名核心模組：兩台裝置都把帶 target 前綴的封存檔（`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz`）追加到同一個共用累積的 `kmod-snapshot` 版本，只新增或同名取代、永不刪除舊核心資產，並同步到 https://kmod.tatalvpai.vip/x86_64/ 與 https://kmod.tatalvpai.vip/mediatek_filogic/；同時把本裝置的條目合併進共用的 OTA 索引 https://api.tatalvpai.vip/openwrt-25.12.json，不會覆蓋另一台裝置的條目；**Debug package** 可詳細編譯單個套件以查看確切錯誤。
 2. 開啟 [Actions 頁面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，選擇 **Build OpenWrt** 並選擇 `x86_64` 或 `Ruijie X60 New`。
 3. 點擊 **Run workflow**。
 4. 等待執行結束，下載所選裝置的建置產物或版本附件。原始碼分支與核心固定。
@@ -65,11 +65,11 @@ UEFI 開機使用 `combined-efi` 映像，傳統 BIOS 開機使用普通的 `com
 
 ## 清理
 
-**Cleanup** 工作流程僅手動觸發，且預設演練模式，第一次執行只會列印將要刪除的內容。它在固定 `x86_64` 版本之外保留最新 10 個版本（`x86_64` 永不刪除），並刪除 30 天前已完成的執行紀錄（每個工作流程始終保留最新 10 筆）。啟動時可調整 `keep_releases`、`keep_run_days` 與 `dry_run`。
+**Cleanup** 工作流程僅手動觸發，且預設演練模式，第一次執行只會列印將要刪除的內容。它在固定的 `x86_64`、`mediatek_filogic` 與 `kmod-*` 版本之外保留最新 10 個版本（這些固定版本永不刪除），並刪除 30 天前已完成的執行紀錄（每個工作流程始終保留最新 10 筆）。啟動時可調整 `keep_releases`、`keep_run_days` 與 `dry_run`。
 
 ## 運作原理
 
-編譯先釋放磁碟空間（內聯的 free-disk 步驟，必須在檢出程式碼之前，因為它把合併卷掛載到工作區），然後檢出本儲存庫、安裝 LLVM（內聯步驟）、用執行器原生軟體來源安裝編譯相依性、複製 OpenWrt 原始碼、更新 feeds、還原 GHCR 工具鏈快取、準備並驗證設定、下載原始碼、編譯（失敗時自動單執行緒詳細重試），最後整理、上傳並發布 `x86_64` 版本，取代舊版本。完整鏈路與設計取捨見 [docs/architecture.md](docs/architecture.md)。
+編譯先釋放磁碟空間（內聯的 free-disk 步驟，必須在檢出程式碼之前，因為它把合併卷掛載到工作區），然後檢出本儲存庫、安裝 LLVM（內聯步驟）、用執行器原生軟體來源安裝編譯相依性、複製 OpenWrt 原始碼、更新 feeds、還原 GHCR 工具鏈快取、準備並驗證設定、下載原始碼、編譯（失敗時自動單執行緒詳細重試），最後整理、上傳並發布所選裝置的版本並取代舊版本，同時在 vermagic 變化時發布簽名核心模組包，並更新共用 OTA 索引中本裝置的條目。完整鏈路與設計取捨見 [docs/architecture.md](docs/architecture.md)。
 
 ## 文件
 

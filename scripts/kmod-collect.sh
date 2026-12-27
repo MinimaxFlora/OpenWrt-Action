@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source_dir="${1:?usage: kmod-collect.sh <openwrt-source-dir> <output-dir>}"
-output_dir="${2:?usage: kmod-collect.sh <openwrt-source-dir> <output-dir>}"
-bin_dir="$source_dir/bin/targets/x86/64"
+# Optional target arguments default to x86_64; mediatek passes
+# mediatek/filogic and mediatek_filogic. Both targets publish into the
+# one shared kmod-snapshot release, told apart by the asset prefix.
+source_dir="${1:?usage: kmod-collect.sh <openwrt-source-dir> <output-dir> [bin-dir] [target]}"
+output_dir="${2:?usage: kmod-collect.sh <openwrt-source-dir> <output-dir> [bin-dir] [target]}"
+target_bin_dir="${3:-x86/64}"
+kmod_target="${4:-x86_64}"
+kmod_tag="kmod-snapshot"
+
+# These values reach paths and asset names, so keep them to safe shapes.
+if [[ ! "$target_bin_dir" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] ||
+    [[ "$target_bin_dir" == *".."* ]] ||
+    [[ "$kmod_target" != "x86_64" && "$kmod_target" != "mediatek_filogic" ]]; then
+    echo "error: unsafe kmod target arguments" >&2
+    exit 1
+fi
+
+bin_dir="$source_dir/bin/targets/$target_bin_dir"
 packages_dir="$bin_dir/packages"
 
 if [[ ! -d "$packages_dir" ]]; then
@@ -38,18 +53,20 @@ if [[ "$count" -eq 0 ]]; then
     exit 1
 fi
 
-# A fixed tag keeps one kmod release instead of one per vermagic.
-kmod_tag="kmod-snapshot"
-# Release asset names use a dash like sbwml; a tilde fails the upload.
-kmod_archive="x86_64-${kmod_version//\~/-}.tar.gz"
+# One shared fixed tag accumulates every target and vermagic; the
+# target prefix keeps asset names apart. Release asset names use a
+# dash like sbwml; a tilde fails the upload.
+kmod_archive="${kmod_target}-${kmod_version//\~/-}.tar.gz"
 if [[ -n "${GITHUB_ENV:-}" ]]; then
     {
         echo "KMOD_VERSION=$kmod_version"
         echo "KMOD_TAG=$kmod_tag"
+        echo "KMOD_TARGET=$kmod_target"
         echo "KMOD_ARCHIVE=$kmod_archive"
     } >>"$GITHUB_ENV"
 fi
 echo "KMOD_VERSION=$kmod_version"
 echo "KMOD_TAG=$kmod_tag"
+echo "KMOD_TARGET=$kmod_target"
 echo "KMOD_ARCHIVE=$kmod_archive"
 echo "collected $count apk files into $dest"

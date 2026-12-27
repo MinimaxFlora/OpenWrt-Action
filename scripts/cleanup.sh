@@ -32,7 +32,8 @@ fi
 
 echo "cleanup: keep_releases=$keep_releases keep_run_days=$keep_run_days dry_run=$dry_run"
 
-# The fixed firmware and per-kernel kmod releases are never pruned.
+# The fixed firmware releases and the shared accumulating kmod-snapshot
+# release (every kmod-* tag) are never pruned; old kmod assets stay.
 release_tags="$(
     gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
         --json tagName,createdAt |
