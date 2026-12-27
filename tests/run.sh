@@ -481,6 +481,7 @@ check "sysctl lowers vm swappiness" contains files/etc/sysctl.d/15-vm-swappiness
 check "sysctl raises udp buffers" contains files/etc/sysctl.d/16-udp-buffer-size.conf "net.core.rmem_max=7500000"
 check "root bashrc presets aliases" contains files/root/.bashrc "alias ll="
 check "root bash profile sources bashrc" contains files/root/.bash_profile ".bashrc"
+check "root bash profile clears login prompt" contains files/root/.bash_profile "cat /etc/banner"
 check "clone script switches root to bash" contains scripts/clone-extra-packages.sh "s#/bin/ash#/bin/bash#g"
 check "clone script moves ttyd menu to system" contains scripts/clone-extra-packages.sh "luci-app-ttyd/root/usr/share/luci/menu.d/luci-app-ttyd.json"
 check "clone script silences ttyd logs" contains scripts/clone-extra-packages.sh "feeds/packages/utils/ttyd/files/ttyd.init"
