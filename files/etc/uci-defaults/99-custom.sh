@@ -10,6 +10,7 @@ kmod_target=
 case "$target" in
 x86/64) kmod_target=x86_64 ;;
 mediatek/filogic) kmod_target=mediatek_filogic ;;
+qualcommax/ipq60xx) kmod_target=qualcommax_ipq60xx ;;
 esac
 sed -i '/targets/d' "$distfeeds"
 {
@@ -20,10 +21,10 @@ sed -i '/targets/d' "$distfeeds"
     echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
 } >>"$distfeeds"
 
-# Mediatek PPE/WED needs hardware offloading; x86 has no such engine.
+# Mediatek PPE/WED and Qualcommax PPE need hardware offloading; x86 has none.
 uci set firewall.@defaults[0].flow_offloading='1'
 case "$target" in
-mediatek/*)
+mediatek/* | qualcommax/*)
     uci set firewall.@defaults[0].flow_offloading_hw='1'
     ;;
 esac

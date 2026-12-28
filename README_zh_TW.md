@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  在 GitHub Actions 上手動編譯 OpenWrt x86_64 與銳捷 X60 New 韌體，使用 7.4 測試核心。
+  在 GitHub Actions 上手動編譯 OpenWrt x86_64、銳捷 X60 New 與京東雲 RE-SS-01 韌體，使用 7.4 測試核心。
 </p>
 
 <p align="center">
@@ -28,33 +28,33 @@
 ## 亮點
 
 - 僅手動編譯：推送程式碼不會編譯韌體，自動執行的只有品質檢查工作流程。
-- 在 `ubuntu-26.04` 執行器上編譯 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64 或銳捷 X60 New（mediatek/filogic）韌體，啟用 7.4 測試核心，啟動工作流程時選擇裝置。
-- 每台裝置一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）是設定來源，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 與 `CONFIG_ALL_NONSHARED=y`。
+- 在 `ubuntu-26.04` 執行器上編譯 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64、銳捷 X60 New（mediatek/filogic）或京東雲 RE-SS-01（qualcommax/ipq60xx）韌體，啟用 7.4 測試核心，啟動工作流程時選擇裝置。
+- 每台裝置一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`、`config/qualcommax_ipq60xx.config`）是設定來源，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 與 `CONFIG_ALL_NONSHARED=y`。
 - 只有一個快取：GHCR 上的預編譯工具鏈映像。不用 `actions/cache`，不會撞上儲存庫 10 GB 快取上限。還原快取前會把原始碼檔案時間固定為各儲存庫 HEAD 提交時間，使 stamp 名稱與快取一致，而不是隨檢出時間變化。
-- 每次編譯都發布對應裝置的固定版本（`x86_64` 或 `mediatek_filogic`，標籤與名稱相同）並取代舊版本，附帶預設命名的韌體映像、清單檔案、展開後的 `.config`，以及下載後可直接驗證的 `sha256sums`。
-- 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，且永不刪除 `x86_64`、`mediatek_filogic`、`uboot` 與共用的 `kmod-snapshot` 版本。
+- 每次編譯都發布對應裝置的固定版本（`x86_64`、`mediatek_filogic` 或 `qualcommax_ipq60xx`，標籤與名稱相同）並取代舊版本，附帶預設命名的韌體映像、清單檔案、展開後的 `.config`，以及下載後可直接驗證的 `sha256sums`。
+- 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，且永不刪除 `x86_64`、`mediatek_filogic`、`qualcommax_ipq60xx`、`uboot` 與共用的 `kmod-snapshot` 版本。
 - 手動的 U-Boot 工作流程從 [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) 為所有 MT798x 型號編譯 FIP 與 BL2 映像，並以精簡後的檔名發布到固定的 `uboot` 版本。
 
 ## 如何編譯
 
-1. 先在 Actions 頁面執行一次 **Build toolchain** 並選擇同一裝置，將預編譯工具鏈快取映像發布到 GHCR；工具鏈、gcc 或設定變化時才需重跑。韌體編譯還會在核心 vermagic 變化時發布簽名核心模組：兩台裝置都把帶 target 前綴的封存檔（`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz`）追加到同一個共用累積的 `kmod-snapshot` 版本，只新增或同名取代、永不刪除舊核心資產，並同步到 https://kmod.tatalvpai.vip/x86_64/ 與 https://kmod.tatalvpai.vip/mediatek_filogic/；同時把本裝置的條目合併進共用的 OTA 索引 https://api.tatalvpai.vip/openwrt-25.12.json，不會覆蓋另一台裝置的條目；**Debug package** 可詳細編譯單個套件以查看確切錯誤。
-2. 開啟 [Actions 頁面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，選擇 **Build OpenWrt** 並選擇 `x86_64` 或 `Ruijie X60 New`。
+1. 先在 Actions 頁面執行一次 **Build toolchain** 並選擇同一裝置，將預編譯工具鏈快取映像發布到 GHCR；工具鏈、gcc 或設定變化時才需重跑。韌體編譯還會在核心 vermagic 變化時發布簽名核心模組：兩台裝置都把帶 target 前綴的封存檔（`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`）追加到同一個共用累積的 `kmod-snapshot` 版本，只新增或同名取代、永不刪除舊核心資產，並同步到 https://kmod.tatalvpai.vip/x86_64/ 與 https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/；同時把本裝置的條目合併進共用的 OTA 索引 https://api.tatalvpai.vip/openwrt-25.12.json，不會覆蓋另一台裝置的條目；**Debug package** 可詳細編譯單個套件以查看確切錯誤。
+2. 開啟 [Actions 頁面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，選擇 **Build OpenWrt** 並選擇 `x86_64` 或 `Ruijie X60 New` 或 `JDCloud RE-SS-01`。
 3. 點擊 **Run workflow**。
 4. 等待執行結束，下載所選裝置的建置產物或版本附件。原始碼分支與核心固定。
 
-本機編譯：`bash build.sh x86_64` 或 `bash build.sh ruijie_x60_new`（第二個參數加 `toolchain` 重建工具鏈快取；`BUILD_SKIP_CACHE=1` 跳過 GHCR 快取還原）。
+本機編譯：`bash build.sh x86_64` 或 `bash build.sh ruijie_x60_new`, or `bash build.sh jdcloud_re-ss-01`（第二個參數加 `toolchain` 重建工具鏈快取；`BUILD_SKIP_CACHE=1` 跳過 GHCR 快取還原）。
 
 只有擁有寫入權限的維護者可以啟動編譯。如需自行編譯，請複刻（Fork）本儲存庫。
 
 ## 設定
 
-修改韌體請編輯 `config/x86_64.config` 或 `config/mediatek_filogic.config`。它是 diffconfig：`make defconfig` 會依原始碼預設值展開，所以只寫與預設不同的項目。預設設定選擇 x86_64 通用目標、帶簡體中文的 LuCI，以及 944 MB 根檔案系統分割區。
+修改韌體請編輯 `config/x86_64.config`、`config/mediatek_filogic.config` 或 `config/qualcommax_ipq60xx.config`。它是 diffconfig：`make defconfig` 會依原始碼預設值展開，所以只寫與預設不同的項目。預設設定選擇 x86_64 通用目標、帶簡體中文的 LuCI，以及 944 MB 根檔案系統分割區。
 
 固定開關 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` 就寫在設定檔裡。`scripts/prepare-config.sh` 在 `defconfig` 後斷言 `CONFIG_TARGET_x86_64=y` 與 `CONFIG_LINUX_7_4=y`。詳見 [docs/config.md](docs/config.md)。
 
 ## 產物與版本
 
-每次編譯都會上傳對應裝置的建置產物（保留 14 天），並發布標籤與名稱均為裝置名的版本（`x86_64` 或 `mediatek_filogic`）；發布前先刪除舊版本與舊標籤，附件不會累積。檔案保持預設編譯名稱，例如 `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
+每次編譯都會上傳對應裝置的建置產物（保留 14 天），並發布標籤與名稱均為裝置名的版本（`x86_64`、`mediatek_filogic` 或 `qualcommax_ipq60xx`）；發布前先刪除舊版本與舊標籤，附件不會累積。檔案保持預設編譯名稱，例如 `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
 
 刷機前先驗證下載檔案：
 
@@ -70,7 +70,7 @@ UEFI 開機使用 `combined-efi` 映像，傳統 BIOS 開機使用普通的 `com
 
 ## 清理
 
-**Cleanup** 工作流程僅手動觸發，預設直接真刪；開啟 `dry_run` 則只列印將要刪除的內容。它在固定的 `x86_64`、`mediatek_filogic`、`uboot` 與 `kmod-*` 版本之外保留最新 10 個版本（這些固定版本永不刪除），並刪除 30 天前已完成的執行紀錄（每個工作流程始終保留最新 10 筆）。啟動時可調整 `keep_releases`、`keep_run_days`、`keep_runs_per_workflow` 與 `dry_run`。
+**Cleanup** 工作流程僅手動觸發，預設直接真刪；開啟 `dry_run` 則只列印將要刪除的內容。它在固定的 `x86_64`、`mediatek_filogic`、`qualcommax_ipq60xx`、`uboot` 與 `kmod-*` 版本之外保留最新 10 個版本（這些固定版本永不刪除），並刪除 30 天前已完成的執行紀錄（每個工作流程始終保留最新 10 筆）。啟動時可調整 `keep_releases`、`keep_run_days`、`keep_runs_per_workflow` 與 `dry_run`。
 
 ## 運作原理
 
@@ -96,7 +96,7 @@ UEFI 開機使用 `combined-efi` 映像，傳統 BIOS 開機使用普通的 `com
 要放進映像的套件在 `config/x86_64.config` 中新增 `CONFIG_PACKAGE_<名稱>=y`。全部核心模組與非共享套件已經會編譯為可安裝套件。
 
 **可以編譯路由器等其他目標嗎？**
-只支援 x86_64 與銳捷 X60 New；其他目標需要各自的設定、快取映像與版本。
+只支援 x86_64、銳捷 X60 New 與京東雲 RE-SS-01；其他目標需要各自的設定、快取映像與版本。
 
 ## 致謝
 

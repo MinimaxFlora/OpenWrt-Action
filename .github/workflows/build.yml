@@ -11,6 +11,7 @@ on:
         options:
           - x86_64
           - Ruijie X60 New
+          - JDCloud RE-SS-01
 
 permissions:
   contents: write
@@ -27,4 +28,10 @@ jobs:
     name: Ruijie X60 New
     if: inputs.device == 'Ruijie X60 New'
     uses: ./.github/workflows/build-mediatek.yml
+    secrets: inherit
+
+  jdcloud-re-ss-01:
+    name: JDCloud RE-SS-01
+    if: inputs.device == 'JDCloud RE-SS-01'
+    uses: ./.github/workflows/build-qualcommax.yml
     secrets: inherit

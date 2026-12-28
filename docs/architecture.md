@@ -143,10 +143,10 @@ runs `make defconfig`, then asserts the target symbol and
 The firmware release tag and name are fixed per device (`x86_64` /
 `mediatek_filogic`); each build deletes the previous firmware release
 and its tag before publishing, so firmware assets never accumulate.
-Kmods are the opposite: both targets share the one fixed
+Kmods are the opposite: all targets share the one fixed
 `kmod-snapshot` release, asset names carry the target prefix
 (`x86_64-7.4-<vermagic>-r1.tar.gz` /
-`mediatek_filogic-7.4-<vermagic>-r1.tar.gz`), and a publish only adds
+`mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), and a publish only adds
 its own archive or replaces the same-named one — a new kernel only
 adds, and old assets and old vermagic folders are never deleted.
 Firmware files keep their default build
@@ -178,9 +178,9 @@ feed at kmod.tatalvpai.vip under `x86_64/<kernel-version>/` and
 `mediatek_filogic/<kernel-version>/`, keeping one Pages site per
 repository.
 This repository's Pages site is only the OTA API on the `api` branch
-(api.tatalvpai.vip): one index shared by both targets, where each
+(api.tatalvpai.vip): one index shared by all targets, where each
 build merges its own device entries (`scripts/ota-publish.sh` +
-`scripts/ota-index.py --merge`) and keeps the other target's. An
+`scripts/ota-index.py --merge`) and keeps the other targets'. An
 unchanged vermagic skips signing and
 publishing entirely. The trade-off: adding a kmod package without a
 kernel change does not republish; delete the folder from the
@@ -206,7 +206,7 @@ the verbose log is still uploaded as the `debug-log` artifact.
 Retention is enforced by `scripts/cleanup.sh` with the `gh` CLI, so no
 third-party deletion action receives write access. It is manual only,
 deletes for real by default (`dry_run` is opt-in), and never deletes
-the fixed `x86_64`, `mediatek_filogic`, `uboot`, or `kmod-*` releases.
+the fixed `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, or `kmod-*` releases.
 
 ### U-Boot from upstream, fixed parameters
 

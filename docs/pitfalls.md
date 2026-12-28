@@ -297,7 +297,7 @@ asset uploaded. The compile itself had succeeded; only publishing
 failed. sbwml's convention is the answer: archive asset names
 replace `~` with `-` and carry the target prefix
 (`x86_64-7.4-<vermagic>-r1.tar.gz`,
-`mediatek_filogic-7.4-<vermagic>-r1.tar.gz`), and here both targets
+`mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), and here all targets
 share the one fixed `kmod-snapshot` tag, accumulating archives by
 target and vermagic. Rules: never put `~` in a tag or asset name; never
 rename the vermagic folder itself, or kmod apk dependencies stop
@@ -329,7 +329,7 @@ hidden keep-newest-10-per-workflow rule. Cleanup now deletes for real
 by default (`dry_run` opt-in), exposes `keep_runs_per_workflow`, and
 prints a summary count; do not restore the dry-run default. Kmod
 publishing only adds an archive or replaces the same-named one; it
-never deletes the shared release, the other target's assets, or old
+never deletes the shared release, the other targets' assets, or old
 kernels' assets, and a new kernel only adds — old assets and old
 vermagic folders stay forever.
 
@@ -340,8 +340,8 @@ vermagic folders stay forever.
 The kmod feed (kmod.tatalvpai.vip) and the OTA index
 (api.tatalvpai.vip) cannot both be Pages sites of this repository.
 They are split: this repository serves only the OTA `api` branch
-(one index shared by both targets; each build merges its own device
-entries and must not drop the other target's);
+(one index shared by all targets; each build merges its own device
+entries and must not drop the other targets');
 `MinimaxFlora/openwrt_core` downloads the target-prefixed archives
 from the one shared `kmod-snapshot` release and serves the
 accumulating kmod feed under `x86_64/<kernel-version>/` and

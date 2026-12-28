@@ -10,7 +10,7 @@ release notes comes from the built manifest.
 | Artifact name | `zerowrt-x86-64-generic` / `zerowrt-mediatek-filogic-ruijie_rg-x60-new` | `zerowrt-x86-64-generic` |
 | Release tag and name | `x86_64` / `mediatek_filogic` | `x86_64` |
 | Kmod release tag and name (shared, accumulating) | `kmod-snapshot` | `kmod-snapshot` |
-| Kmod archive asset | `<target>-7.4-<vermagic>-r1.tar.gz` | `x86_64-7.4-<vermagic>-r1.tar.gz`, `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` |
+| Kmod archive asset | `<target>-7.4-<vermagic>-r1.tar.gz` | `x86_64-7.4-<vermagic>-r1.tar.gz`, `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz` |
 | U-Boot release tag and name | `uboot` | `uboot` |
 | U-Boot FIP image | `fip-<soc>_<board>_dhcpd-fixed-parts-multi-layout.bin` | `fip-mt7986_ruijie_rg-x60-new_dhcpd-fixed-parts-multi-layout.bin` |
 | U-Boot BL2 image | `bl2-<soc>_<board>.img` | `bl2-mt7986_ruijie_rg-x60-new.img` |
@@ -34,15 +34,15 @@ verification and flashing notes.
 
 ## Kmod release
 
-Both targets share the one `kmod-snapshot` release. A publish only
+All targets share the one `kmod-snapshot` release. A publish only
 adds its own target-prefixed archive or replaces the same-named one
 (`gh release upload --clobber`, creating the release only when it
 does not exist yet); a new kernel only adds, and the release, the
-other target's assets, and old kernels' assets are never deleted.
+other targets' assets, and old kernels' assets are never deleted.
 After each publish, the release `sha256sums` is recomputed over every
-asset in the release, both targets and old kernels included. The
+asset in the release, all targets and old kernels included. The
 synced feed layout is `https://kmod.tatalvpai.vip/x86_64/<kernel-version>/packages.adb`
-and `https://kmod.tatalvpai.vip/mediatek_filogic/<kernel-version>/packages.adb`.
+and `https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/<kernel-version>/packages.adb`.
 
 ## Artifact versus release
 
@@ -75,7 +75,7 @@ default; turn `dry_run` on to only print what would be deleted.
 `scripts/cleanup.sh`:
 
 - keeps the newest `keep_releases` releases (default 10) besides the
-  fixed `x86_64`, `mediatek_filogic`, `uboot`, and `kmod-*` releases
+  fixed `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, and `kmod-*` releases
   (including the shared `kmod-snapshot`), which are never deleted,
   and deletes the rest together with their tags;
 - deletes completed workflow runs older than `keep_run_days` (default 30),

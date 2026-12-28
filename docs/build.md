@@ -26,22 +26,22 @@ is not on the `kmod` branch of `MinimaxFlora/openwrt_core` yet, it
 signs the apk index with the `APK_PRIVATE_KEY` secret and uploads
 `<target>-7.4-<vermagic>-r1.tar.gz` (the asset name replaces the tilde
 with a dash, like sbwml) into the one shared `kmod-snapshot` release
-both targets use, before the firmware release. The publish only adds
+all targets use, before the firmware release. The publish only adds
 that archive or replaces the same-named one (`gh release upload
 --clobber`, creating the release only when it does not exist yet);
-it never deletes the release, the other target's assets, or old
+it never deletes the release, the other targets' assets, or old
 kernels' assets, and `sha256sums` is recomputed over every asset in
 the release afterwards. It then sends a `repository_dispatch` `sync`
 event to `MinimaxFlora/openwrt_core` (via the `WORKFLOW_TOKEN`
 secret, a fine-grained PAT with Contents read/write on that
 repository only); `openwrt_core` then syncs the archives into the
 accumulating feed at https://kmod.tatalvpai.vip/x86_64/ and
-https://kmod.tatalvpai.vip/mediatek_filogic/ right away, with an
+https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/ right away, with an
 hourly poll as fallback if the dispatch fails.
 This repository's own Pages site only serves the OTA index at
 https://api.tatalvpai.vip/openwrt-25.12.json from the `api` branch:
-one index shared by both targets, each build merging its own device
-entries and keeping the other target's (`scripts/ota-publish.sh`).
+one index shared by all targets, each build merging its own device
+entries and keeping the other targets' (`scripts/ota-publish.sh`).
 An unchanged vermagic skips kmod publishing. Kmod packages only install on a kernel with the identical
 vermagic hash. The firmware overlay (`files/`) presets the public key
 and a first-boot script that writes the matching feed URL.

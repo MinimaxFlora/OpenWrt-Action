@@ -9,8 +9,9 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
 ## Hard rules
 
 - Firmware builds are manual only. Never add `push`, `pull_request`, or
-  `schedule` triggers to `.github/workflows/build.yml` or
-  `.github/workflows/build-mediatek.yml`, and never trigger a build
+  `schedule` triggers to `.github/workflows/build.yml`,
+  `.github/workflows/build-mediatek.yml`, or
+  `.github/workflows/build-qualcommax.yml`, and never trigger a build
   without the maintainer explicitly asking for one. Pushing code must
   not compile firmware; only the QC workflow runs on push.
 - Tools and toolchain are prebuilt by the manual `toolchain.yml`
@@ -18,38 +19,41 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (zstd chunks
   as image layers, adapted from smallprogram/OpenWrtAction); `build.yml`
   and `debug.yml` restore it and fail fast if it is missing. Rerun the
-  toolchain workflow when toolchain/gcc/config change. Mediatek mirrors
+  toolchain workflow when toolchain/gcc/config change. Mediatek and qualcommax mirror
   this with the reusable `toolchain-mediatek.yml`/`build-mediatek.yml`
-  workflows behind the same device-choice entry, and the
-  `openwrt-base-cache-mediatek_filogic` image; its cache must be built
-  before the first mediatek firmware build.
-- Both builds also publish signed kernel modules per exact kernel
+  and `toolchain-qualcommax.yml`/`build-qualcommax.yml` workflows behind
+  the same device-choice entry, and the
+  `openwrt-base-cache-mediatek_filogic` /
+  `openwrt-base-cache-qualcommax_ipq60xx` images; each cache must be
+  built before that target's first firmware build.
+- All builds also publish signed kernel modules per exact kernel
   version (`7.4~<vermagic>-r1` folders) to the one shared fixed
   `kmod-snapshot` release. Asset names carry the target prefix
   (`x86_64-7.4-<vermagic>-r1.tar.gz`,
-  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz`); a publish only adds
+  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`); a publish only adds
   its own archive or replaces the same-named one
   (`scripts/kmod-publish.sh`: `gh release upload --clobber`, creating
   the release only when it does not exist yet) and never deletes the
-  release, the other target's assets, or old kernels' assets. A new
+  release, the other targets' assets, or old kernels' assets. A new
   kernel only adds; old assets and old vermagic folders are never
   deleted. After publishing, `sha256sums` is recomputed over every
-  asset in the release, both targets included. Publishing happens
+  asset in the release, all targets included. Publishing happens
   only when that target's vermagic folder
-  (`x86_64/7.4~<vermagic>-r1` or `mediatek_filogic/7.4~<vermagic>-r1`)
+  (`x86_64/7.4~<vermagic>-r1`, `mediatek_filogic/7.4~<vermagic>-r1`, or
+  `qualcommax_ipq60xx/7.4~<vermagic>-r1`)
   is not yet on the `kmod` branch of `MinimaxFlora/openwrt_core`;
   after publishing, the build sends that repository a
   `repository_dispatch` `sync` event (secret `WORKFLOW_TOKEN`, a PAT
   scoped to `openwrt_core`) so it syncs the release archives into
   the kmod.tatalvpai.vip Pages feed
   (`https://kmod.tatalvpai.vip/x86_64/<kernel-version>/packages.adb`
-  and `https://kmod.tatalvpai.vip/mediatek_filogic/<kernel-version>/packages.adb`)
+  and `https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/<kernel-version>/packages.adb`)
   immediately, with its hourly poll as fallback. This repository
   must not publish a kmod Pages branch. Its own Pages site is only
   the OTA API (`api` branch, api.tatalvpai.vip), one index shared by
-  both targets: each build merges its own device entries into the
-  existing index and must never drop the other target's entries.
-  Cleanup never prunes `x86_64`, `mediatek_filogic`, `uboot`, or
+  all targets: each build merges its own device entries into the
+  existing index and must never drop the other targets' entries.
+  Cleanup never prunes `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, or
   `kmod-*` releases (including `kmod-snapshot`). Signing uses the
   `APK_PRIVATE_KEY` secret; the public key is
   `.github/keys/key-build.pem`.
@@ -75,17 +79,20 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   feed-clone path (`feeds/packages/net/quickfile`), or the make path
   (`package/feeds/packages/quickfile`).
 - The build entry takes one device choice input (`x86_64` default or
-  `Ruijie X60 New`); builds always clone the `kernel-7.4` branch
+  `Ruijie X60 New` or `JDCloud RE-SS-01`); builds always clone the `kernel-7.4` branch
   of zerowrt/zerowrt and always publish their fixed release (tag and
-  name: `x86_64`, `mediatek_filogic`), replacing the previous one.
-  `config/x86_64.config` and `config/mediatek_filogic.config` are the
+  name: `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`),
+  replacing the previous one.
+  `config/x86_64.config`, `config/mediatek_filogic.config`, and
+  `config/qualcommax_ipq60xx.config` are the
   diffconfig sources, including `CONFIG_TESTING_KERNEL=y`,
-  `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`. Both targets
+  `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`. All targets
   publish the kmod feed and the OTA index (one shared accumulating
   `kmod-snapshot` release, one merged OTA index; see the kmod rule
   above), and the first-boot overlay presets the target-prefixed
   kmod feed URL (`x86/64` → `x86_64`, `mediatek/filogic` →
-  `mediatek_filogic`) on both targets.
+  `mediatek_filogic`, `qualcommax/ipq60xx` →
+  `qualcommax_ipq60xx`) on all targets.
 - The inlined free-disk step in the reusable build workflows runs before
   `actions/checkout` and before the inlined LLVM install step: it mounts
   the merged volume on the workspace and clears `/opt`, and repository

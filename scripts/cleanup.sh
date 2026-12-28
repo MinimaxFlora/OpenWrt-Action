@@ -49,7 +49,7 @@ release_tags="$(
 import json, os, sys
 releases = json.load(sys.stdin)
 releases.sort(key=lambda r: r["createdAt"], reverse=True)
-protected = ("x86_64", "mediatek_filogic", "uboot")
+protected = ("x86_64", "mediatek_filogic", "qualcommax_ipq60xx", "uboot")
 others = [r for r in releases if r["tagName"] not in protected and not r["tagName"].startswith("kmod-")]
 for release in others[int(os.environ["KEEP_RELEASES"]):]:
     print(release["tagName"])

@@ -7,11 +7,11 @@ build_date comes from the image metadata embedded at build time
 device running this release does not offer itself as an update.
 
 With --merge, device entries from an existing index that this target does
-not own are kept, so the x86_64 and mediatek builds sharing one index
+not own are kept, so the target builds sharing one index
 never overwrite each other's entries.
 
 Usage: ota-index.py <upload-dir> <release-base-url> <version> <build-date>
-       [--target x86_64|mediatek_filogic] [--merge <existing-index.json>]
+       [--target x86_64|mediatek_filogic|qualcommax_ipq60xx] [--merge <existing-index.json>]
 """
 
 import argparse
@@ -35,6 +35,12 @@ TARGETS = {
         "mediatek/filogic",
         {
             "ruijie_rg-x60-new": ("sysupgrade.bin", "Ruijie RG-X60 New", "sysupgrade"),
+        },
+    ),
+    "qualcommax_ipq60xx": (
+        "qualcommax/ipq60xx",
+        {
+            "jdcloud_re-ss-01": ("sysupgrade.bin", "JDCloud RE-SS-01", "sysupgrade"),
         },
     ),
 }

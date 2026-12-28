@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Optional target arguments default to x86_64; mediatek passes
-# mediatek/filogic and mediatek_filogic. Both targets publish into the
+# Optional target arguments default to x86_64; other targets pass
+# their bin dir and prefix. All targets publish into the
 # one shared kmod-snapshot release, told apart by the asset prefix.
 source_dir="${1:?usage: kmod-collect.sh <openwrt-source-dir> <output-dir> [bin-dir] [target]}"
 output_dir="${2:?usage: kmod-collect.sh <openwrt-source-dir> <output-dir> [bin-dir] [target]}"
@@ -13,7 +13,8 @@ kmod_tag="kmod-snapshot"
 # These values reach paths and asset names, so keep them to safe shapes.
 if [[ ! "$target_bin_dir" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] ||
     [[ "$target_bin_dir" == *".."* ]] ||
-    [[ "$kmod_target" != "x86_64" && "$kmod_target" != "mediatek_filogic" ]]; then
+    [[ "$kmod_target" != "x86_64" && "$kmod_target" != "mediatek_filogic" &&
+        "$kmod_target" != "qualcommax_ipq60xx" ]]; then
     echo "error: unsafe kmod target arguments" >&2
     exit 1
 fi

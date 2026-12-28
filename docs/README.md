@@ -1,6 +1,6 @@
 # Documentation
 
-OpenWrt-Action builds OpenWrt x86_64 and Ruijie X60 New (mediatek/filogic) firmware manually on GitHub Actions.
+OpenWrt-Action builds OpenWrt x86_64, Ruijie X60 New (mediatek/filogic), and JDCloud RE-SS-01 (qualcommax/ipq60xx) firmware manually on GitHub Actions.
 These documents describe the pipeline for maintainers and contributors.
 
 | Document | Contents |
@@ -16,8 +16,8 @@ These documents describe the pipeline for maintainers and contributors.
 ## Maintenance rules
 
 - Firmware compilation is manual only; pushing must never compile firmware.
-- `config/x86_64.config` and `config/mediatek_filogic.config` are the per-device config sources.
-- Both targets publish signed kmods into the one shared accumulating `kmod-snapshot` release (target-prefixed assets, only added or same-name replaced, old kernels never deleted) and merge into one shared OTA index.
+- `config/x86_64.config`, `config/mediatek_filogic.config`, and `config/qualcommax_ipq60xx.config` are the per-device config sources.
+- All targets publish signed kmods into the one shared accumulating `kmod-snapshot` release (target-prefixed assets, only added or same-name replaced, old kernels never deleted) and merge into one shared OTA index.
 - User-facing changes update all five READMEs together.
 - Comments are English only and explain why.
 - Run `bash tests/run.sh` plus the QC linters before pushing.

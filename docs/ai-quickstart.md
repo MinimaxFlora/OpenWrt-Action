@@ -1,9 +1,9 @@
 # AI quickstart
 
-> Goal: build `zerowrt/zerowrt` x86_64 and mediatek/filogic
-> (Ruijie RG-X60 New) firmware manually on GitHub Actions
+> Goal: build `zerowrt/zerowrt` x86_64, mediatek/filogic
+> (Ruijie RG-X60 New), and qualcommax/ipq60xx (JDCloud RE-SS-01) firmware manually on GitHub Actions
 > (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4 testing
-> kernel, and publish the `x86_64` and `mediatek_filogic` releases.
+> kernel, and publish the `x86_64`, `mediatek_filogic`, and `qualcommax_ipq60xx` releases.
 > Pushing code must never compile firmware.
 >
 > Before changing workflows, caches, config, feeds, or release
@@ -13,8 +13,8 @@
 
 ## What this is
 
-A build pipeline only: ten workflows, fourteen shell scripts in `scripts/`,
-two diffconfigs,
+A build pipeline only: twelve workflows, fourteen shell scripts in `scripts/`,
+three diffconfigs,
 five READMEs, and these docs. There is no OpenWrt source in this repository;
 the build clones `https://github.com/zerowrt/zerowrt.git` at run time.
 The x86 target defaults to kernel 6.18 and offers 7.4 as
@@ -38,10 +38,12 @@ entry into the shared OTA index. Details in
 
 | Path | Role |
 | --- | --- |
-| `.github/workflows/build.yml` | Manual entry with device choice (x86_64 default / Ruijie X60 New). |
+| `.github/workflows/build.yml` | Manual entry with device choice (x86_64 default / Ruijie X60 New / JDCloud RE-SS-01). |
 | `.github/workflows/build-x86_64.yml` | Reusable x86_64 build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entries. |
 | `.github/workflows/build-mediatek.yml` | Reusable mediatek/filogic build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entry. |
 | `.github/workflows/toolchain-mediatek.yml` | Manual mediatek tools/toolchain prebuild into its own GHCR cache image. |
+| `.github/workflows/build-qualcommax.yml` | Reusable qualcommax/ipq60xx build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entry. |
+| `.github/workflows/toolchain-qualcommax.yml` | Manual qualcommax tools/toolchain prebuild into its own GHCR cache image. |
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
 | `.github/workflows/cleanup.yml` | Manual retention cleanup; deletes for real unless `dry_run` is on. |
 | `.github/workflows/uboot.yml` | Manual all-model U-Boot (FIP + BL2) build from Yuzhii0718/bl-mt798x-dhcpd master, fixed `uboot` release. |
@@ -51,6 +53,7 @@ entry into the shared OTA index. Details in
 | `.github/workflows/pages.yml` | Deploy the `api` branch (OTA index) to GitHub Pages. |
 | `config/x86_64.config` | x86_64 diffconfig source. |
 | `config/mediatek_filogic.config` | Mediatek/filogic diffconfig source (Ruijie RG-X60 New). |
+| `config/qualcommax_ipq60xx.config` | Qualcommax/ipq60xx diffconfig source (JDCloud RE-SS-01). |
 | `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
 | `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
 | `scripts/organize-firmware.sh` | Collect default-named artifacts, regenerate `sha256sums`. |
@@ -62,13 +65,13 @@ entry into the shared OTA index. Details in
 | `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
 | `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
-| `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder; both targets share the `kmod-snapshot` tag. |
+| `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder; all targets share the `kmod-snapshot` tag. |
 | `scripts/kmod-published.sh` | Check whether a target's vermagic folder is already in openwrt_core. |
 | `scripts/kmod-publish.sh` | Add/replace one target archive in the shared `kmod-snapshot` release and recompute its `sha256sums`; never deletes assets. |
 | `scripts/debug-resolve.sh` | Resolve a package name or path to its make target. |
 | `scripts/kmod-sign` | Sign kmod apk files and the packages.adb index. |
-| `scripts/ota-index.py` | Generate one target's OTA entries, merging the other target's from the existing index. |
-| `scripts/ota-publish.sh` | Publish the merged OTA index to the `api` Pages branch (shared by both builds). |
+| `scripts/ota-index.py` | Generate one target's OTA entries, merging the other targets' from the existing index. |
+| `scripts/ota-publish.sh` | Publish the merged OTA index to the `api` Pages branch (shared by all builds). |
 | `files/` | Firmware overlay: 99-custom.sh first-boot defaults, sysctl tuning, root bashrc/profile (feed key copied from `.github/keys/`). |
 | `.github/pages/` | Directory-listing assets for the api site (shared with openwrt_core). |
 | `tests/run.sh` | Synthetic-fixture repository tests. |
@@ -89,20 +92,20 @@ entry into the shared OTA index. Details in
   branch, fixed per-device release tag and name (`x86_64` /
   `mediatek_filogic`), previous release replaced each build. Kmod
   kmod release is the one shared accumulating `kmod-snapshot` for
-  both targets: asset names are target-prefixed
+  all targets: asset names are target-prefixed
   (`x86_64-7.4-<vermagic>-r1.tar.gz` /
-  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz`), a publish only adds
+  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), a publish only adds
   or same-name replaces its own archive, old assets and old vermagic
   folders are never deleted, and the feed layout is
   `kmod.tatalvpai.vip/<x86_64|mediatek_filogic>/<kernel-version>/`.
-  Both builds also merge into one OTA index without dropping the
-  other target's entries.
+  All builds also merge into one OTA index without dropping the
+  other targets' entries.
 - `config/x86_64.config` and `config/mediatek_filogic.config` are the
   config sources, including `CONFIG_TESTING_KERNEL=y`,
   `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - Cleanup workflow inputs reach shell only through `env:`, never
   interpolated into `run:` scripts. Cleanup deletes for real by
-  default and never prunes `x86_64`, `mediatek_filogic`, `uboot`, or
+  default and never prunes `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, or
   `kmod-*` releases.
 - `uboot.yml` is manual only with fixed parameters (all models,
   upstream master, version 2025, default variant, bootstrap theme,

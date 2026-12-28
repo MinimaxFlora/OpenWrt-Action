@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Single build entry shared by local runs and the GitHub workflows.
-# Usage: bash build.sh <x86_64|ruijie_x60_new> [toolchain]
+# Usage: bash build.sh <x86_64|ruijie_x60_new|jdcloud_re-ss-01> [toolchain]
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,7 +8,7 @@ cd "$repo_root"
 
 usage() {
     echo "usage: bash build.sh <target> [toolchain]" >&2
-    echo "targets: x86_64, ruijie_x60_new" >&2
+    echo "targets: x86_64, ruijie_x60_new, jdcloud_re-ss-01" >&2
     exit 1
 }
 
@@ -34,6 +34,14 @@ ruijie_x60_new)
     export CACHE_IMAGE="ghcr.io/minimaxflora/openwrt-base-cache-mediatek_filogic:latest"
     export RELEASE_TAG="mediatek_filogic"
     export OTA_DEVICE="ruijie_rg-x60-new"
+    ;;
+jdcloud_re-ss-01)
+    export CONFIG_FILE="config/qualcommax_ipq60xx.config"
+    export TARGET_SYMBOL="CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01"
+    export TARGET_BIN_DIR="qualcommax/ipq60xx"
+    export CACHE_IMAGE="ghcr.io/minimaxflora/openwrt-base-cache-qualcommax_ipq60xx:latest"
+    export RELEASE_TAG="qualcommax_ipq60xx"
+    export OTA_DEVICE="jdcloud_re-ss-01"
     ;;
 *)
     usage

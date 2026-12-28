@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Publish one target's OTA entry to the shared api Pages branch.
-# Usage: ota-publish.sh <x86_64|mediatek_filogic>
+# Usage: ota-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx>
 # The target name doubles as its fixed release tag. OTA_VERSION and
 # OTA_BUILD_DATE come from build.sh; GH_TOKEN and GITHUB_REPOSITORY from
 # the workflow. OTA_REMOTE_URL/OTA_SITE_DIR/UPLOAD_DIR exist for tests.
 set -euo pipefail
 
-target="${1:?usage: ota-publish.sh <x86_64|mediatek_filogic>}"
+target="${1:?usage: ota-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx>}"
 case "$target" in
-x86_64 | mediatek_filogic) ;;
+x86_64 | mediatek_filogic | qualcommax_ipq60xx) ;;
 *)
     echo "error: unknown OTA target: $target" >&2
     exit 1

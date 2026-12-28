@@ -239,6 +239,16 @@ build_dispatch_ruijie() {
         grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new toolchain)"
 }
 check "build.sh dispatch ruijie env" build_dispatch_ruijie
+build_dispatch_jdcloud() {
+    local output
+    output="$(BUILD_DRY_RUN=1 bash build.sh jdcloud_re-ss-01)" || return 1
+    grep -qx "CONFIG_FILE=config/qualcommax_ipq60xx.config" <<<"$output" &&
+        grep -qx "TARGET_BIN_DIR=qualcommax/ipq60xx" <<<"$output" &&
+        grep -qx "RELEASE_TAG=qualcommax_ipq60xx" <<<"$output" &&
+        grep -qx "OTA_DEVICE=jdcloud_re-ss-01" <<<"$output" &&
+        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh jdcloud_re-ss-01 toolchain)"
+}
+check "build.sh dispatch jdcloud env" build_dispatch_jdcloud
 build_dispatch_invalid() {
     ! BUILD_DRY_RUN=1 bash build.sh bogus 2>/dev/null
 }
@@ -283,6 +293,32 @@ check "mediatek build publishes OTA via shared script" contains .github/workflow
 check "x86 build publishes OTA via shared script" contains .github/workflows/build-x86_64.yml "ota-publish.sh x86_64"
 check "mediatek toolchain uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
 check "cleanup never prunes mediatek release" contains scripts/cleanup.sh '"mediatek_filogic"'
+
+# Qualcommax (JDCloud RE-SS-01) pipeline mirrors mediatek, kmod/OTA included.
+qualcommax_config_no_duplicates() {
+    local dupes
+    dupes="$(grep -E '^(# )?CONFIG_[A-Za-z0-9_-]+(=| is not set)' \
+        config/qualcommax_ipq60xx.config |
+        sed -E 's/^# //; s/(=.*| is not set)$//' | sort | uniq -d)"
+    [[ -z "$dupes" ]]
+}
+check "qualcommax config has no duplicate symbols" qualcommax_config_no_duplicates
+check "qualcommax config selects jdcloud device" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y"
+check "qualcommax config enables testing kernel" contains config/qualcommax_ipq60xx.config "CONFIG_TESTING_KERNEL=y"
+check "qualcommax config enables all kmods" contains config/qualcommax_ipq60xx.config "CONFIG_ALL_KMODS=y"
+check "qualcommax config includes homeproxy" contains config/qualcommax_ipq60xx.config "CONFIG_PACKAGE_luci-app-homeproxy=y"
+check "qualcommax config includes kmod-tun" contains config/qualcommax_ipq60xx.config "CONFIG_PACKAGE_kmod-tun=y"
+check "qualcommax build is manual only" not_contains .github/workflows/build-qualcommax.yml "push:"
+check "qualcommax build uses its own cache image" contains build.sh "openwrt-base-cache-qualcommax_ipq60xx"
+check "qualcommax build publishes its own tag" contains .github/workflows/build-qualcommax.yml "tag_name: qualcommax_ipq60xx"
+check "qualcommax build collects kmods with its target prefix" contains .github/workflows/build-qualcommax.yml "kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx qualcommax_ipq60xx"
+check "qualcommax workflow never deletes the kmod release" not_contains .github/workflows/build-qualcommax.yml "gh release delete \"\$KMOD_TAG\""
+check "qualcommax build signs kmod with secret" contains .github/workflows/build-qualcommax.yml "secrets.APK_PRIVATE_KEY"
+check "qualcommax build dispatches sync to openwrt_core" contains .github/workflows/build-qualcommax.yml "repository: MinimaxFlora/openwrt_core"
+check "qualcommax build publishes OTA via shared script" contains .github/workflows/build-qualcommax.yml "ota-publish.sh qualcommax_ipq60xx"
+check "qualcommax toolchain calls build.sh" contains .github/workflows/toolchain-qualcommax.yml "bash build.sh jdcloud_re-ss-01 toolchain"
+check "cleanup never prunes qualcommax release" contains scripts/cleanup.sh '"qualcommax_ipq60xx"'
+check "99-custom maps qualcommax kmod feed" contains files/etc/uci-defaults/99-custom.sh "qualcommax/ipq60xx) kmod_target=qualcommax_ipq60xx"
 
 readmes=(README.md README_zh.md README_zh_TW.md README_ja.md README_ko.md)
 languages=("简体中文" "繁體中文" "English" "日本語" "한국어")
@@ -405,7 +441,7 @@ releases = [
     {"tagName": f"rel-{i:02d}", "createdAt": f"2026-01-{i:02d}T00:00:00Z"}
     for i in range(1, 13)
 ]
-for tag in ("x86_64", "mediatek_filogic", "uboot", "kmod-snapshot"):
+for tag in ("x86_64", "mediatek_filogic", "qualcommax_ipq60xx", "uboot", "kmod-snapshot"):
     releases.append({"tagName": tag, "createdAt": "2025-01-01T00:00:00Z"})
 with open(sys.argv[1], "w", encoding="utf-8") as handle:
     json.dump(releases, handle)
@@ -632,13 +668,20 @@ ota_index_fixture() {
         "https://example.test/releases/download/x86_64" 25.12.8 1700000200 \
         --target x86_64 --merge "$tmp_dir/ota-merged.json" \
         >"$tmp_dir/ota-remerged.json" || return 1
+    local qualcommax_upload="$tmp_dir/ota-qualcommax-upload"
+    mkdir -p "$qualcommax_upload"
+    echo sysupgrade >"$qualcommax_upload/zerowrt-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin"
+    python3 scripts/ota-index.py "$qualcommax_upload" \
+        "https://example.test/releases/download/qualcommax_ipq60xx" 25.12.7 1700000300 \
+        --target qualcommax_ipq60xx --merge "$tmp_dir/ota-remerged.json" \
+        >"$tmp_dir/ota-qualcommax.json" || return 1
     python3 - "$tmp_dir/ota-x86.json" "$tmp_dir/ota-merged.json" \
-        "$tmp_dir/ota-remerged.json" <<'PYEOF'
+        "$tmp_dir/ota-remerged.json" "$tmp_dir/ota-qualcommax.json" <<'PYEOF'
 import hashlib
 import json
 import sys
 
-x86, merged, remerged = (json.load(open(path)) for path in sys.argv[1:4])
+x86, merged, remerged, qualcommax = (json.load(open(path)) for path in sys.argv[1:5])
 assert set(x86["devices"]) == {"x86_64+bios", "x86_64+efi"}
 bios = x86["devices"]["x86_64+bios"]
 assert bios["target"] == "x86/64" and bios["label"] == "x86-64 (BIOS)"
@@ -657,6 +700,12 @@ assert set(remerged["devices"]) == set(merged["devices"])
 assert remerged["devices"]["ruijie_rg-x60-new"] == ruijie
 assert remerged["devices"]["x86_64+bios"]["version"] == "25.12.8"
 assert remerged["devices"]["x86_64+bios"]["sha256"] != bios["sha256"]
+assert set(qualcommax["devices"]) == set(merged["devices"]) | {"jdcloud_re-ss-01"}
+jdcloud = qualcommax["devices"]["jdcloud_re-ss-01"]
+assert jdcloud["target"] == "qualcommax/ipq60xx"
+assert jdcloud["label"] == "JDCloud RE-SS-01"
+assert jdcloud["url"].endswith("/qualcommax_ipq60xx/" + jdcloud["file"])
+assert qualcommax["devices"]["ruijie_rg-x60-new"] == ruijie
 PYEOF
 }
 check "ota-index mediatek entry merges without dropping x86 entries" ota_index_fixture
@@ -753,7 +802,7 @@ check "first boot kmod feed uses target prefix" contains files/etc/uci-defaults/
 check "first boot ota url has no x86 guard" not_contains files/etc/uci-defaults/99-custom.sh "x86_64-only"
 check "first boot enables flow offloading" contains files/etc/uci-defaults/99-custom.sh "firewall.@defaults[0].flow_offloading='1'"
 check "mediatek first boot enables hardware offloading" contains files/etc/uci-defaults/99-custom.sh "firewall.@defaults[0].flow_offloading_hw='1'"
-check "first boot distinguishes target" contains files/etc/uci-defaults/99-custom.sh "mediatek/*)"
+check "first boot distinguishes target" contains files/etc/uci-defaults/99-custom.sh "mediatek/* | qualcommax/*)"
 check "first boot drops shortcut_fe check" not_contains files/etc/uci-defaults/99-custom.sh "shortcut_fe"
 check "first boot defaults argon to light mode" contains files/etc/uci-defaults/99-custom.sh "argon.@global[0].mode='light'"
 check "first boot only sets argon light mode" not_contains files/etc/uci-defaults/99-custom.sh "luci.main.mediaurlbase"
