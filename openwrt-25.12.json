@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "generated": 1798337936,
+  "generated": 1798428993,
   "dist": "ZeroWrt",
   "series": "25.12",
   "version": "25.12.7",
@@ -30,6 +30,19 @@
       "label": "x86-64 (UEFI)",
       "variant": "efi",
       "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for x86-64 (UEFI)."
+    },
+    "ruijie_rg-x60-new": {
+      "version": "25.12.7",
+      "build_date": 1798417002,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/mediatek_filogic/zerowrt-mediatek-filogic-ruijie_rg-x60-new-squashfs-sysupgrade.bin",
+      "sha256": "192550be86d84bf2cde42462199b2aa2ebb9f94a99520061fd99cb906e0916a6",
+      "size": 46141707,
+      "file": "zerowrt-mediatek-filogic-ruijie_rg-x60-new-squashfs-sysupgrade.bin",
+      "target": "mediatek/filogic",
+      "device": "ruijie_rg-x60-new",
+      "label": "Ruijie RG-X60 New",
+      "variant": "sysupgrade",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for Ruijie RG-X60 New."
     }
   }
 }
