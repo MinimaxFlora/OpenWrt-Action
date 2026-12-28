@@ -30,7 +30,7 @@
 - 仅手动编译：推送代码不会编译固件，自动运行的只有质量检查工作流。
 - 在 `ubuntu-26.04` 运行器上编译 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64 或锐捷 X60 New（mediatek/filogic）固件，启用 7.4 测试内核，启动工作流时选择设备。
 - 每台设备一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）是配置来源，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 与 `CONFIG_ALL_NONSHARED=y`。
-- 只有一个缓存：GHCR 上的预编译工具链镜像。不用 `actions/cache`，不会撞上仓库 10 GB 缓存上限。
+- 只有一个缓存：GHCR 上的预编译工具链镜像。不用 `actions/cache`，不会撞上仓库 10 GB 缓存上限。恢复缓存前会把源码文件时间固定为各仓库 HEAD 提交时间，使 stamp 名称与缓存一致，而不是随检出时间变化。
 - 每次编译都发布对应设备的固定版本（`x86_64` 或 `mediatek_filogic`，标签与名称相同）并替换旧版本，附带默认命名的固件镜像、清单文件、展开后的 `.config`，以及下载后可直接校验的 `sha256sums`。
 - 独立的清理工作流负责删除旧版本与旧运行记录，默认先演练不真删，且永不删除 `x86_64`、`mediatek_filogic` 与共享的 `kmod-snapshot` 版本。
 
@@ -69,7 +69,7 @@ UEFI 启动使用 `combined-efi` 镜像，传统 BIOS 启动使用普通的 `com
 
 ## 工作原理
 
-编译先释放磁盘空间（内联的 free-disk 步骤，必须在检出代码之前，因为它把合并卷挂载到工作区），然后检出本仓库、安装 LLVM（内联步骤）、用运行器原生软件源安装编译依赖、克隆 OpenWrt 源码、更新 feeds、恢复 GHCR 工具链缓存、准备并校验配置、下载源码、编译（失败时自动单线程详细重试），最后整理、上传并发布所选设备的版本并替换旧版本，同时在 vermagic 变化时发布签名内核模块包，并更新共享 OTA 索引中本设备的条目。完整链路与设计取舍见 [docs/architecture.md](docs/architecture.md)。
+编译先释放磁盘空间（内联的 free-disk 步骤，必须在检出代码之前，因为它把合并卷挂载到工作区），然后检出本仓库、安装 LLVM（内联步骤）、用运行器原生软件源安装编译依赖、克隆 OpenWrt 源码、更新 feeds、把源码文件时间固定为各仓库 HEAD 提交时间、恢复 GHCR 工具链缓存、准备并校验配置、下载源码、编译（失败时自动单线程详细重试），最后整理、上传并发布所选设备的版本并替换旧版本，同时在 vermagic 变化时发布签名内核模块包，并更新共享 OTA 索引中本设备的条目。完整链路与设计取舍见 [docs/architecture.md](docs/architecture.md)。
 
 ## 文档
 

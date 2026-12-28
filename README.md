@@ -30,7 +30,7 @@
 - Manual builds only: pushing code never compiles firmware; only the QC workflow runs automatically.
 - Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64 or Ruijie X60 New (mediatek/filogic) on an `ubuntu-26.04` runner with the 7.4 testing kernel; pick the device when starting the workflow.
 - One diffconfig per device (`config/x86_64.config`, `config/mediatek_filogic.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
-- One cache only: the prebuilt tools/toolchain image on GHCR. No `actions/cache`, so no 10 GB repository cache limit to blow.
+- One cache only: the prebuilt tools/toolchain image on GHCR. No `actions/cache`, so no 10 GB repository cache limit to blow. Source mtimes are pinned to each repository's HEAD commit time before the restore, so stamp names match the cache instead of the checkout time.
 - Every build publishes its fixed release (`x86_64` or `mediatek_filogic`, tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
 - A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64`, `mediatek_filogic`, or shared `kmod-snapshot` releases.
 
@@ -69,7 +69,7 @@ The **Cleanup** workflow is manual only and defaults to dry-run, so the first ru
 
 ## How it works
 
-The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, updates feeds, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the chosen device's release, replacing the previous one, plus its signed kmod archive on a new vermagic and its entry in the shared OTA index. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
+The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, updates feeds, pins source mtimes to each repository's HEAD commit time, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the chosen device's release, replacing the previous one, plus its signed kmod archive on a new vermagic and its entry in the shared OTA index. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
 
 ## Documentation
 

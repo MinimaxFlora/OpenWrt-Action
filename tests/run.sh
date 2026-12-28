@@ -901,6 +901,70 @@ debug_resolve_fixture() {
     ! bash scripts/debug-resolve.sh "$src" 'gn;rm' compile >/dev/null 2>&1
 }
 check "debug-resolve maps names and paths to make targets" debug_resolve_fixture
+check "build restores mtimes after extra packages" \
+    line_before build.sh "clone-extra-packages.sh" "restore-mtime.py"
+check "build restores mtimes before cache restore" \
+    line_before build.sh "restore-mtime.py" "cache-restore.sh"
+
+restore_mtime_fixture() {
+    local src="$tmp_dir/mtime-src"
+    local main_ts=1700000000 feed_ts=1700001000
+    local nginx_ts=1700002000 nikki_ts=1700003000
+    commit_at() {
+        local dir="$1" ts="$2"
+        shift 2
+        git -C "$dir" init -q
+        git -C "$dir" add "$@"
+        GIT_AUTHOR_DATE="@$ts +0000" GIT_COMMITTER_DATE="@$ts +0000" \
+            git -C "$dir" -c user.name=test -c user.email=test@test \
+            commit -qm init
+    }
+    mtime_of() {
+        python3 -c 'import os,sys; print(int(os.lstat(sys.argv[1]).st_mtime))' "$1"
+    }
+    mkdir -p "$src/tools/foo" "$src/package/base-files/files/etc" \
+        "$src/feeds/packages/net/nginx" "$src/feeds/packages/net/uwsgi" \
+        "$src/package/nikki" "$src/package/feeds/packages" "$src/build_dir"
+    echo tool >"$src/tools/foo/Makefile"
+    echo root >"$src/package/base-files/files/etc/passwd"
+    echo old >"$src/feeds/packages/net/nginx/Makefile"
+    echo gone >"$src/feeds/packages/net/nginx/old-only"
+    echo uwsgi >"$src/feeds/packages/net/uwsgi/Makefile"
+    echo nikki >"$src/package/nikki/Makefile"
+    echo junk >"$src/build_dir/junk"
+    commit_at "$src/feeds/packages" "$feed_ts" -A
+    # The nginx swap: outer feed still tracks paths the nested repo owns.
+    rm -rf "$src/feeds/packages/net/nginx"
+    mkdir -p "$src/feeds/packages/net/nginx"
+    echo new >"$src/feeds/packages/net/nginx/Makefile"
+    commit_at "$src/feeds/packages/net/nginx" "$nginx_ts" -A
+    commit_at "$src/package/nikki" "$nikki_ts" -A
+    commit_at "$src" "$main_ts" tools package/base-files
+    # Post-clone edits and checkout times must not survive the restore.
+    echo edited >>"$src/package/base-files/files/etc/passwd"
+    touch "$src/tools/foo/Makefile"
+    touch -d @1600000000 "$src/build_dir/junk"
+    ln -s ../../../feeds/packages/net/nginx \
+        "$src/package/feeds/packages/nginx"
+    python3 scripts/restore-mtime.py "$src" >/dev/null || return 1
+    [[ "$(mtime_of "$src/tools/foo/Makefile")" == "$main_ts" ]] || return 1
+    [[ "$(mtime_of "$src/tools")" == "$main_ts" ]] || return 1
+    [[ "$(mtime_of "$src/package/base-files/files/etc/passwd")" == "$main_ts" ]] || return 1
+    [[ "$(mtime_of "$src/feeds/packages/net/uwsgi/Makefile")" == "$feed_ts" ]] || return 1
+    [[ "$(mtime_of "$src/feeds/packages/net/nginx/Makefile")" == "$nginx_ts" ]] || return 1
+    [[ ! -e "$src/feeds/packages/net/nginx/old-only" ]] || return 1
+    [[ "$(mtime_of "$src/package/nikki/Makefile")" == "$nikki_ts" ]] || return 1
+    [[ "$(mtime_of "$src/package/feeds/packages/nginx")" == "$main_ts" ]] || return 1
+    [[ "$(mtime_of "$src/build_dir/junk")" == "1600000000" ]] || return 1
+    # A second checkout at a different wall-clock time hashes identically.
+    local hash1 hash2
+    hash1="$(cd "$src" && find tools -printf '%p %T@\n' | LC_ALL=C sort | sha256sum)"
+    find "$src/tools" -exec touch {} +
+    python3 scripts/restore-mtime.py "$src" >/dev/null || return 1
+    hash2="$(cd "$src" && find tools -printf '%p %T@\n' | LC_ALL=C sort | sha256sum)"
+    [[ "$hash1" == "$hash2" ]]
+}
+check "restore-mtime pins every repository to its HEAD time" restore_mtime_fixture
 
 echo
 echo "$pass passed, $fail failed"

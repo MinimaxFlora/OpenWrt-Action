@@ -79,6 +79,8 @@ fi
     ./scripts/feeds install -a
 )
 bash scripts/clone-extra-packages.sh "$source_dir"
+# Deterministic source mtimes keep restored stamp names valid; see pitfalls.
+python3 scripts/restore-mtime.py "$source_dir"
 
 if [[ "$mode" == "firmware" ]]; then
     # Local runs may skip the GHCR cache; CI must fail fast without it.

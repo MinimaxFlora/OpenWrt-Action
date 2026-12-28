@@ -61,7 +61,12 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   (truncated-tarball cleanup is `-maxdepth 1` top-level only) and
   never `rm -rf dl/go-mod-cache` as a workaround. `CONFIG_CCACHE`
   stays off. `toolchain.yml` restores no cache at all, so rerunning
-  it rebuilds the GHCR image from scratch.
+  it rebuilds the GHCR image from scratch. `build.sh` runs
+  `scripts/restore-mtime.py` after `clone-extra-packages.sh` and before
+  the cache restore in both modes: stamp names hash file mtimes, and
+  fresh checkout times would rename them all and rebuild tools despite
+  the restored cache (see `docs/pitfalls.md`); do not remove or reorder
+  it, and rerun the toolchain workflow after the source advances.
 - The manual `debug.yml` workflow verbose-builds one input package
   (`compile` or `host-compile`) in the same environment, but without
   the free-disk expansion or docker data-root move; do not add them

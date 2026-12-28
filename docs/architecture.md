@@ -27,6 +27,9 @@ feeds update -a && feeds install -a
 scripts/clone-extra-packages.sh  Nikki clone, sbwml nginx swap, bash root shell
         |
         v
+scripts/restore-mtime.py       source mtimes pinned to each repo HEAD time
+        |
+        v
 scripts/cache-restore.sh       GHCR toolchain cache (fail fast if missing)
         |
         v
@@ -106,6 +109,17 @@ sources and Go modules not already in the toolchain image's `dl/`
 download fresh each build, and `CONFIG_CCACHE` stays off: that is
 the accepted trade-off, not an oversight to "fix" by adding cache
 steps back.
+
+Stamp names hash file mtimes, so `build.sh` runs
+`scripts/restore-mtime.py` after `clone-extra-packages.sh` and before
+the restore, in toolchain mode too: every repository in the tree
+(main source, feeds, Nikki, the nested nginx swap) is pinned to its
+HEAD commit time, because per-file history does not exist in the
+`--depth 1` clones. Without it, checkout times rename every stamp
+and the restored cache rebuilds tools anyway; with it, any commit to
+a repository invalidates that repository's stamps, so rerun the
+toolchain workflow after the source advances to regain full cache
+hits (see `pitfalls.md`).
 
 `toolchain.yml` restores no cache at all, so a manual run recompiles
 tools/toolchain from scratch and republishes a fresh GHCR image;

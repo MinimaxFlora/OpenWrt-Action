@@ -100,6 +100,55 @@ no cache at all: a manual run recompiles tools/toolchain from
 scratch and publishes a fresh image. Do not re-add a restore step to
 "speed it up".
 
+### Clone mtimes renamed every stamp (verified, fixed, CI-unverified)
+
+Symptom: the GHCR cache restored successfully, yet the firmware build
+recompiled tools/toolchain anyway.
+
+Root cause: OpenWrt prepared-stamp names embed a hash of
+`find <dir> -type f -printf "%p%T@"` (`include/depends.mk`
+`find_md5`), so the hash covers file mtimes, not just paths. A fresh
+clone stamps every file with its checkout time, which differs on
+every run, so every stamp name differs from the cached one and make
+rebuilds. The `cache-restore.sh` touch of `staging_dir`/`tmp` cannot
+help: it makes the restored stamps fresh, but under names the new
+checkout never asks for.
+
+Fix: `scripts/restore-mtime.py` runs in `build.sh` after
+`clone-extra-packages.sh` (so its sed/curl edits are covered) and
+before the cache restore, in both firmware and toolchain modes, so
+both sides compute identical stamp names. It discovers every git
+repository in the tree (main source, `feeds/*`, `package/nikki`, and
+nested swaps such as `feeds/packages/net/nginx`, innermost last so
+its time wins over paths the outer feed still tracks), resets each
+tracked file and its ancestor directories to that repository's HEAD
+commit time, pins the generated `package/feeds` symlinks without
+following them, never recreates tracked paths the nginx swap deleted,
+and leaves build outputs (`build_dir`, `staging_dir`, `dl`, `tmp`,
+`bin`) untouched. The cache-restore touch stays: restored stamps
+must also be newer than the source files.
+
+Difference from smallprogram: their Git Restore Mtime step restores
+each file's own last-commit time, which needs full history. Every
+clone here is `--depth 1` (main source, five feeds, Nikki, nginx),
+so per-file history does not exist; unshallowing six-plus
+repositories on every run would cost far more than the rebuild it
+saves. One HEAD time per repository is identical for the same SHA,
+which is what the stamp hash needs.
+
+Accepted cost: invalidation is coarser than per-file restore. Any
+commit to a repository moves all its files, so that repository's
+prepared stamps rename and its host packages rebuild even if the
+commit touched something else. Correctness is unaffected; only
+cache hits are. Consequences: after this fix lands, rerun the
+toolchain workflow once so the published cache carries deterministic
+stamp names (the previous cache was built from checkout times and
+will miss once), and rerun it after the source advances to regain
+full cache hits, as with toolchain/gcc/config changes. Verified
+locally with two shallow clones of the same SHA: the tools stamp
+input hash differed before the script and matched after; a full
+CI toolchain-plus-firmware cycle has not proven it yet.
+
 ### Release assets have a 2 GB limit; GHCR does not (verified)
 
 The first toolchain-cache design packed `build_dir`/`staging_dir`/`dl`

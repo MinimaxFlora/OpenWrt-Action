@@ -30,7 +30,7 @@
 - 僅手動編譯：推送程式碼不會編譯韌體，自動執行的只有品質檢查工作流程。
 - 在 `ubuntu-26.04` 執行器上編譯 `zerowrt/zerowrt` 的 `kernel-7.4` 分支 x86_64 或銳捷 X60 New（mediatek/filogic）韌體，啟用 7.4 測試核心，啟動工作流程時選擇裝置。
 - 每台裝置一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）是設定來源，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 與 `CONFIG_ALL_NONSHARED=y`。
-- 只有一個快取：GHCR 上的預編譯工具鏈映像。不用 `actions/cache`，不會撞上儲存庫 10 GB 快取上限。
+- 只有一個快取：GHCR 上的預編譯工具鏈映像。不用 `actions/cache`，不會撞上儲存庫 10 GB 快取上限。還原快取前會把原始碼檔案時間固定為各儲存庫 HEAD 提交時間，使 stamp 名稱與快取一致，而不是隨檢出時間變化。
 - 每次編譯都發布對應裝置的固定版本（`x86_64` 或 `mediatek_filogic`，標籤與名稱相同）並取代舊版本，附帶預設命名的韌體映像、清單檔案、展開後的 `.config`，以及下載後可直接驗證的 `sha256sums`。
 - 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，預設先演練不真刪，且永不刪除 `x86_64`、`mediatek_filogic` 與共用的 `kmod-snapshot` 版本。
 
@@ -69,7 +69,7 @@ UEFI 開機使用 `combined-efi` 映像，傳統 BIOS 開機使用普通的 `com
 
 ## 運作原理
 
-編譯先釋放磁碟空間（內聯的 free-disk 步驟，必須在檢出程式碼之前，因為它把合併卷掛載到工作區），然後檢出本儲存庫、安裝 LLVM（內聯步驟）、用執行器原生軟體來源安裝編譯相依性、複製 OpenWrt 原始碼、更新 feeds、還原 GHCR 工具鏈快取、準備並驗證設定、下載原始碼、編譯（失敗時自動單執行緒詳細重試），最後整理、上傳並發布所選裝置的版本並取代舊版本，同時在 vermagic 變化時發布簽名核心模組包，並更新共用 OTA 索引中本裝置的條目。完整鏈路與設計取捨見 [docs/architecture.md](docs/architecture.md)。
+編譯先釋放磁碟空間（內聯的 free-disk 步驟，必須在檢出程式碼之前，因為它把合併卷掛載到工作區），然後檢出本儲存庫、安裝 LLVM（內聯步驟）、用執行器原生軟體來源安裝編譯相依性、複製 OpenWrt 原始碼、更新 feeds、把原始碼檔案時間固定為各儲存庫 HEAD 提交時間、還原 GHCR 工具鏈快取、準備並驗證設定、下載原始碼、編譯（失敗時自動單執行緒詳細重試），最後整理、上傳並發布所選裝置的版本並取代舊版本，同時在 vermagic 變化時發布簽名核心模組包，並更新共用 OTA 索引中本裝置的條目。完整鏈路與設計取捨見 [docs/architecture.md](docs/architecture.md)。
 
 ## 文件
 
