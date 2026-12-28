@@ -32,7 +32,8 @@
 - One diffconfig per device (`config/x86_64.config`, `config/mediatek_filogic.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - One cache only: the prebuilt tools/toolchain image on GHCR. No `actions/cache`, so no 10 GB repository cache limit to blow. Source mtimes are pinned to each repository's HEAD commit time before the restore, so stamp names match the cache instead of the checkout time.
 - Every build publishes its fixed release (`x86_64` or `mediatek_filogic`, tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
-- A separate cleanup workflow prunes old releases and workflow runs, defaulting to dry-run and never deleting the `x86_64`, `mediatek_filogic`, or shared `kmod-snapshot` releases.
+- A separate cleanup workflow prunes old releases and workflow runs and never deletes the `x86_64`, `mediatek_filogic`, `uboot`, or shared `kmod-snapshot` releases.
+- A manual U-Boot workflow builds FIP and BL2 images for every MT798x model from [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) and publishes them to the fixed `uboot` release with shortened asset names.
 
 ## How to build
 
@@ -63,9 +64,13 @@ sha256sum -c *sha256sums
 
 Use the `combined-efi` image for UEFI boot and the plain `combined` image for legacy BIOS boot. The default LAN address is `10.0.0.1`. Back up your configuration first; flashing is at your own risk.
 
+## U-Boot
+
+The **Build U-Boot** workflow is manual only and builds FIP and BL2 images for every MT798x model from the `master` branch of [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) with fixed parameters: version 2025, default variant, bootstrap failsafe theme, `MULTI_LAYOUT` and `FIXED_MTDPARTS` enabled, build log saved, BL2 images copied. It publishes the fixed `uboot` release (tag and name), replacing the previous one, and shortens asset names by dropping the upstream version, author, md5, and timestamp segments, for example `fip-mt7981_comfast_cf-wr632ax_dhcpd-fixed-parts-multi-layout.bin`. Read the upstream README before flashing U-Boot; flashing is at your own risk.
+
 ## Cleanup
 
-The **Cleanup** workflow is manual only and defaults to dry-run, so the first run only prints what would be deleted. It keeps the newest 10 releases besides the fixed `x86_64`, `mediatek_filogic`, and `kmod-*` releases, which it never deletes, and deletes completed workflow runs older than 30 days (always keeping the newest 10 runs per workflow). Adjust `keep_releases`, `keep_run_days`, and `dry_run` when starting it.
+The **Cleanup** workflow is manual only and deletes for real by default; turn `dry_run` on to only print what would be deleted. It keeps the newest 10 releases besides the fixed `x86_64`, `mediatek_filogic`, `uboot`, and `kmod-*` releases, which it never deletes, and deletes completed workflow runs older than 30 days (always keeping the newest 10 runs per workflow). Adjust `keep_releases`, `keep_run_days`, `keep_runs_per_workflow`, and `dry_run` when starting it.
 
 ## How it works
 

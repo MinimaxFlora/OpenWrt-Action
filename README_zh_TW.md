@@ -32,7 +32,8 @@
 - 每台裝置一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）是設定來源，包含 `CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y` 與 `CONFIG_ALL_NONSHARED=y`。
 - 只有一個快取：GHCR 上的預編譯工具鏈映像。不用 `actions/cache`，不會撞上儲存庫 10 GB 快取上限。還原快取前會把原始碼檔案時間固定為各儲存庫 HEAD 提交時間，使 stamp 名稱與快取一致，而不是隨檢出時間變化。
 - 每次編譯都發布對應裝置的固定版本（`x86_64` 或 `mediatek_filogic`，標籤與名稱相同）並取代舊版本，附帶預設命名的韌體映像、清單檔案、展開後的 `.config`，以及下載後可直接驗證的 `sha256sums`。
-- 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，預設先演練不真刪，且永不刪除 `x86_64`、`mediatek_filogic` 與共用的 `kmod-snapshot` 版本。
+- 獨立的清理工作流程負責刪除舊版本與舊執行紀錄，且永不刪除 `x86_64`、`mediatek_filogic`、`uboot` 與共用的 `kmod-snapshot` 版本。
+- 手動的 U-Boot 工作流程從 [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) 為所有 MT798x 型號編譯 FIP 與 BL2 映像，並以精簡後的檔名發布到固定的 `uboot` 版本。
 
 ## 如何編譯
 
@@ -63,9 +64,13 @@ sha256sum -c *sha256sums
 
 UEFI 開機使用 `combined-efi` 映像，傳統 BIOS 開機使用普通的 `combined` 映像。預設區域網路位址為 `10.0.0.1`。刷機前請先備份設定，刷機風險自負。
 
+## U-Boot
+
+**Build U-Boot** 工作流程僅手動觸發，從 [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) 的 `master` 分支以固定參數為所有 MT798x 型號編譯 FIP 與 BL2 映像：版本 2025、預設變體、bootstrap 故障復原主題、啟用 `MULTI_LAYOUT` 與 `FIXED_MTDPARTS`、儲存編譯紀錄、複製 BL2 映像。它發布固定的 `uboot` 版本（標籤與名稱相同）並取代舊版本，附件名去掉上游的版本、作者、md5 與時間戳片段，例如 `fip-mt7981_comfast_cf-wr632ax_dhcpd-fixed-parts-multi-layout.bin`。刷 U-Boot 前請先閱讀上游 README，刷機風險自負。
+
 ## 清理
 
-**Cleanup** 工作流程僅手動觸發，且預設演練模式，第一次執行只會列印將要刪除的內容。它在固定的 `x86_64`、`mediatek_filogic` 與 `kmod-*` 版本之外保留最新 10 個版本（這些固定版本永不刪除），並刪除 30 天前已完成的執行紀錄（每個工作流程始終保留最新 10 筆）。啟動時可調整 `keep_releases`、`keep_run_days` 與 `dry_run`。
+**Cleanup** 工作流程僅手動觸發，預設直接真刪；開啟 `dry_run` 則只列印將要刪除的內容。它在固定的 `x86_64`、`mediatek_filogic`、`uboot` 與 `kmod-*` 版本之外保留最新 10 個版本（這些固定版本永不刪除），並刪除 30 天前已完成的執行紀錄（每個工作流程始終保留最新 10 筆）。啟動時可調整 `keep_releases`、`keep_run_days`、`keep_runs_per_workflow` 與 `dry_run`。
 
 ## 運作原理
 

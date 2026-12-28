@@ -49,8 +49,8 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   the OTA API (`api` branch, api.tatalvpai.vip), one index shared by
   both targets: each build merges its own device entries into the
   existing index and must never drop the other target's entries.
-  Cleanup never prunes `x86_64`, `mediatek_filogic`, or `kmod-*`
-  releases (including `kmod-snapshot`). Signing uses the
+  Cleanup never prunes `x86_64`, `mediatek_filogic`, `uboot`, or
+  `kmod-*` releases (including `kmod-snapshot`). Signing uses the
   `APK_PRIVATE_KEY` secret; the public key is
   `.github/keys/key-build.pem`.
 - GHCR is the only cache (details in `docs/architecture.md`
@@ -105,7 +105,20 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   generate per-language banners.
 - Batch changes locally, verify, then push once. No empty commits.
 - Cleanup workflow inputs always reach shell through `env:`, never
-  interpolated directly into `run:` scripts.
+  interpolated directly into `run:` scripts. Cleanup is manual only
+  and deletes for real by default; `dry_run` is opt-in (a default
+  dry-run once made a successful run delete nothing).
+- The manual `uboot.yml` workflow has no inputs and fixed parameters:
+  all MT798x models from Yuzhii0718/bl-mt798x-dhcpd `master`, version
+  2025 (the `uboot-mtk-20250711` tree; upstream's selectable values
+  are 2025/SP1/SP2), default variant, bootstrap failsafe theme,
+  `MULTI_LAYOUT` + `FIXED_MTDPARTS`, build log, BL2 copied, on
+  `ubuntu-26.04` with upstream's 22.04 dependency list adapted
+  (no python2.7, `qemu-user-binfmt`). It publishes the fixed `uboot`
+  release (tag and name), replacing the previous one, with asset
+  names shortened by `scripts/uboot-rename.sh` (version, author,
+  md5, and timestamp segments dropped). Never add push/schedule
+  triggers to it or trigger it without the maintainer asking.
 
 ## Verify
 

@@ -4,11 +4,12 @@ set -euo pipefail
 
 keep_releases="${KEEP_RELEASES:-10}"
 keep_run_days="${KEEP_RUN_DAYS:-30}"
+keep_runs_per_workflow="${KEEP_RUNS_PER_WORKFLOW:-10}"
 dry_run="${DRY_RUN:-false}"
-keep_runs_per_workflow=10
 
 # Invalid retention values must never turn into a mass deletion.
-for pair in "KEEP_RELEASES=$keep_releases" "KEEP_RUN_DAYS=$keep_run_days"; do
+for pair in "KEEP_RELEASES=$keep_releases" "KEEP_RUN_DAYS=$keep_run_days" \
+    "KEEP_RUNS_PER_WORKFLOW=$keep_runs_per_workflow"; do
     if [[ ! "${pair#*=}" =~ ^[0-9]+$ ]]; then
         echo "error: ${pair%%=*} must be a natural number, got: ${pair#*=}" >&2
         exit 1
@@ -30,10 +31,17 @@ if [[ -z "${GITHUB_REPOSITORY:-}" ]]; then
     exit 1
 fi
 
-echo "cleanup: keep_releases=$keep_releases keep_run_days=$keep_run_days dry_run=$dry_run"
+echo "cleanup: keep_releases=$keep_releases keep_run_days=$keep_run_days keep_runs_per_workflow=$keep_runs_per_workflow dry_run=$dry_run"
+if [[ "$dry_run" == "true" ]]; then
+    echo "cleanup: DRY RUN - nothing will be deleted; re-run with dry_run off to delete for real"
+fi
 
-# The fixed firmware releases and the shared accumulating kmod-snapshot
-# release (every kmod-* tag) are never pruned; old kmod assets stay.
+failures=0
+deleted_releases=0
+deleted_runs=0
+
+# The fixed firmware and uboot releases and the shared accumulating
+# kmod-snapshot release (every kmod-* tag) are never pruned.
 release_tags="$(
     gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
         --json tagName,createdAt |
@@ -41,7 +49,8 @@ release_tags="$(
 import json, os, sys
 releases = json.load(sys.stdin)
 releases.sort(key=lambda r: r["createdAt"], reverse=True)
-others = [r for r in releases if r["tagName"] not in ("x86_64", "mediatek_filogic") and not r["tagName"].startswith("kmod-")]
+protected = ("x86_64", "mediatek_filogic", "uboot")
+others = [r for r in releases if r["tagName"] not in protected and not r["tagName"].startswith("kmod-")]
 for release in others[int(os.environ["KEEP_RELEASES"]):]:
     print(release["tagName"])
 '
@@ -50,9 +59,16 @@ while IFS= read -r tag; do
     [[ -n "$tag" ]] || continue
     if [[ "$dry_run" == "true" ]]; then
         echo "[dry-run] would delete release $tag"
+        deleted_releases=$((deleted_releases + 1))
     else
         echo "deleting release $tag"
-        gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+        # One failed deletion must not strand the rest of the list.
+        if gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; then
+            deleted_releases=$((deleted_releases + 1))
+        else
+            echo "error: failed to delete release $tag" >&2
+            failures=$((failures + 1))
+        fi
     fi
 done <<<"$release_tags"
 
@@ -89,10 +105,21 @@ while IFS= read -r run_id; do
     [[ -n "$run_id" ]] || continue
     if [[ "$dry_run" == "true" ]]; then
         echo "[dry-run] would delete workflow run $run_id"
+        deleted_runs=$((deleted_runs + 1))
     else
         echo "deleting workflow run $run_id"
-        gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}"
+        if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}"; then
+            deleted_runs=$((deleted_runs + 1))
+        else
+            echo "error: failed to delete workflow run $run_id" >&2
+            failures=$((failures + 1))
+        fi
     fi
 done <<<"$run_ids"
 
-echo "cleanup finished"
+if [[ "$dry_run" == "true" ]]; then
+    echo "cleanup finished (dry-run): would delete $deleted_releases releases and $deleted_runs workflow runs; nothing was deleted"
+else
+    echo "cleanup finished: deleted $deleted_releases releases and $deleted_runs workflow runs, $failures failures"
+fi
+[[ "$failures" -eq 0 ]]

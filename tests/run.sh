@@ -94,9 +94,28 @@ for wf_steps in (steps, msteps):
 cleanup = load(".github/workflows/cleanup.yml")
 assert set(triggers(cleanup)) == {"workflow_dispatch"}
 cleanup_inputs = triggers(cleanup)["workflow_dispatch"]["inputs"]
-assert cleanup_inputs["dry_run"]["default"] is True
+assert cleanup_inputs["dry_run"]["default"] is False
+assert cleanup_inputs["keep_runs_per_workflow"]["default"] == "10"
+assert cleanup["permissions"] == {"contents": "write", "actions": "write"}
 assert cleanup_inputs["keep_releases"]["default"] == "10"
 assert cleanup_inputs["keep_run_days"]["default"] == "30"
+
+uboot = load(".github/workflows/uboot.yml")
+assert set(triggers(uboot)) == {"workflow_dispatch"}
+assert not triggers(uboot)["workflow_dispatch"]
+assert uboot["env"]["UBOOT_BRANCH"] == "master"
+assert uboot["env"]["UBOOT_VERSION"] == "2025"
+ujob = uboot["jobs"]["uboot"]
+assert ujob["runs-on"] == "ubuntu-26.04"
+usteps = {step.get("name"): step for step in ujob["steps"]}
+assert usteps["Build FIP and BL2 for all models"]["continue-on-error"] is True
+assert "MULTI_LAYOUT=1 FIXED_MTDPARTS=1" in usteps["Build FIP and BL2 for all models"]["run"]
+assert "COPY_BL2=1 BUILD_LOG=1" in usteps["Build FIP and BL2 for all models"]["run"]
+assert "FSTHEME=bootstrap" in usteps["Build FIP and BL2 for all models"]["run"]
+upublish = [s for s in ujob["steps"] if s.get("uses", "").startswith("softprops/")]
+assert len(upublish) == 1
+assert upublish[0]["with"]["tag_name"] == "uboot"
+assert upublish[0]["with"]["name"] == "uboot"
 
 debug = load(".github/workflows/debug.yml")
 assert set(triggers(debug)) == {"workflow_dispatch"}
@@ -145,6 +164,9 @@ check "build workflow has no pull request trigger" not_contains .github/workflow
 check "build workflow has no schedule trigger" not_contains .github/workflows/build-x86_64.yml "schedule"
 check "build workflow runs on ubuntu-26.04" contains .github/workflows/build-x86_64.yml "runs-on: ubuntu-26.04"
 check "cleanup workflow has no schedule trigger" not_contains .github/workflows/cleanup.yml "schedule"
+check "uboot workflow has no push trigger" not_contains .github/workflows/uboot.yml "push:"
+check "uboot workflow has no schedule trigger" not_contains .github/workflows/uboot.yml "schedule"
+check "cleanup never prunes uboot release" contains scripts/cleanup.sh '"uboot"'
 check "compile step pins umask 022" contains build.sh "umask 022"
 check "qc workflow never compiles with make" not_contains .github/workflows/qc.yml "make -j"
 check "qc workflow never downloads firmware sources" not_contains .github/workflows/qc.yml "make download"
@@ -383,7 +405,8 @@ releases = [
     {"tagName": f"rel-{i:02d}", "createdAt": f"2026-01-{i:02d}T00:00:00Z"}
     for i in range(1, 13)
 ]
-releases.append({"tagName": "x86_64", "createdAt": "2025-01-01T00:00:00Z"})
+for tag in ("x86_64", "mediatek_filogic", "uboot", "kmod-snapshot"):
+    releases.append({"tagName": tag, "createdAt": "2025-01-01T00:00:00Z"})
 with open(sys.argv[1], "w", encoding="utf-8") as handle:
     json.dump(releases, handle)
 PY
@@ -428,7 +451,12 @@ cleanup_dry_run() {
     grep -Fq "[dry-run] would delete release rel-02" <<<"$output" || return 1
     grep -Fq "[dry-run] would delete workflow run 101" <<<"$output" || return 1
     ! grep -Fq "would delete release rel-03" <<<"$output" &&
-        ! grep -Fq "would delete release x86_64" <<<"$output"
+        ! grep -Fq "would delete release x86_64" <<<"$output" &&
+        ! grep -Fq "would delete release mediatek_filogic" <<<"$output" &&
+        ! grep -Fq "would delete release uboot" <<<"$output" &&
+        ! grep -Fq "would delete release kmod-snapshot" <<<"$output" &&
+        grep -Fq "DRY RUN - nothing will be deleted" <<<"$output" &&
+        grep -Fq "would delete 2 releases and 2 workflow runs" <<<"$output"
 }
 check "cleanup dry-run deletes nothing" cleanup_dry_run
 
@@ -450,10 +478,83 @@ cleanup_invalid_input_fails() {
         KEEP_RELEASES=abc bash scripts/cleanup.sh >/dev/null 2>&1 &&
         ! GH_TOKEN=test-token GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
             KEEP_RUN_DAYS=-1 bash scripts/cleanup.sh >/dev/null 2>&1 &&
+        ! GH_TOKEN=test-token GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+            KEEP_RUNS_PER_WORKFLOW=abc bash scripts/cleanup.sh >/dev/null 2>&1 &&
         ! env -u GH_TOKEN GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
             bash scripts/cleanup.sh >/dev/null 2>&1
 }
 check "cleanup rejects invalid input and missing token" cleanup_invalid_input_fails
+
+cleanup_keep_runs_input() {
+    local log="$tmp_dir/gh-keep-runs.log"
+    : >"$log"
+    PATH="$tmp_dir/fakebin:$PATH" GH_LOG="$log" \
+        GH_FIXTURE_DIR="$tmp_dir/gh-fixture" GH_TOKEN=test-token \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+        KEEP_RELEASES=10 KEEP_RUN_DAYS=0 KEEP_RUNS_PER_WORKFLOW=0 \
+        DRY_RUN=false bash scripts/cleanup.sh >/dev/null || return 1
+    [[ "$(grep -c "DELETE" "$log")" -eq 12 ]]
+}
+check "cleanup keep_runs_per_workflow=0 deletes every old run" cleanup_keep_runs_input
+
+cleanup_failure_continues() {
+    local bin="$tmp_dir/fakebin-fail"
+    mkdir -p "$bin"
+    cat >"$bin/gh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-} ${2:-}" == "release list" ]]; then
+    cat "$GH_FIXTURE_DIR/releases.json"
+elif [[ "${1:-} ${2:-}" == "release delete" ]]; then
+    echo "$*" >>"$GH_LOG"
+    [[ "${3:-}" != "rel-01" ]]
+elif [[ "${1:-}" == "api" && "$*" == *"DELETE"* ]]; then
+    echo "$*" >>"$GH_LOG"
+elif [[ "${1:-}" == "api" ]]; then
+    cat "$GH_FIXTURE_DIR/runs.tsv"
+else
+    exit 1
+fi
+EOF
+    chmod +x "$bin/gh"
+    local log="$tmp_dir/gh-fail.log"
+    : >"$log"
+    ! PATH="$bin:$PATH" GH_LOG="$log" \
+        GH_FIXTURE_DIR="$tmp_dir/gh-fixture" GH_TOKEN=test-token \
+        GITHUB_REPOSITORY=MinimaxFlora/OpenWrt-Action \
+        KEEP_RELEASES=10 KEEP_RUN_DAYS=30 DRY_RUN=false \
+        bash scripts/cleanup.sh >/dev/null 2>&1 || return 1
+    [[ "$(grep -c "release delete" "$log")" -eq 2 ]] &&
+        [[ "$(grep -c "DELETE" "$log")" -eq 2 ]]
+}
+check "cleanup continues past one failed deletion" cleanup_failure_continues
+
+uboot_rename_fixture() {
+    local src="$tmp_dir/uboot-out" dst="$tmp_dir/uboot-upload"
+    local md5=0123456789abcdef0123456789abcdef
+    mkdir -p "$src"
+    : >"$src/fip-mt7981_comfast_cf-wr632ax_2025-Yuzhii-dhcpd-fixed-parts-multi-layout_md5-$md5.bin"
+    : >"$src/fip-mt7986_ruijie_rg-x60-new_SP2-Yuzhii-dhcpd-fixed-parts-multi-layout_md5-$md5""_20261030-121357.bin"
+    : >"$src/bl2-mt7981_comfast_cf-wr632ax_2025_md5-$md5.img"
+    : >"$src/bl2-mt7986_ruijie_rg-x60-new_2025-nonmbm_md5-$md5""_20261030-121357.img"
+    : >"$src/build-comfast_cf-wr632ax-2025-default.log"
+    bash scripts/uboot-rename.sh "$src" "$dst" >/dev/null || return 1
+    [[ -f "$dst/fip-mt7981_comfast_cf-wr632ax_dhcpd-fixed-parts-multi-layout.bin" ]] &&
+        [[ -f "$dst/fip-mt7986_ruijie_rg-x60-new_dhcpd-fixed-parts-multi-layout.bin" ]] &&
+        [[ -f "$dst/bl2-mt7981_comfast_cf-wr632ax.img" ]] &&
+        [[ -f "$dst/bl2-mt7986_ruijie_rg-x60-new-nonmbm.img" ]] &&
+        [[ "$(find "$dst" -type f | wc -l)" -eq 4 ]]
+}
+check "uboot-rename strips version author md5 timestamp" uboot_rename_fixture
+
+uboot_rename_rejects_unknown() {
+    local src="$tmp_dir/uboot-bad"
+    mkdir -p "$src"
+    : >"$src/fip-mt7981_board_2025-someone-else.bin"
+    ! bash scripts/uboot-rename.sh "$src" "$tmp_dir/uboot-bad-out" >/dev/null 2>&1 &&
+        ! bash scripts/uboot-rename.sh "$tmp_dir/no-such-dir" "$tmp_dir/x" >/dev/null 2>&1
+}
+check "uboot-rename rejects unrecognized names" uboot_rename_rejects_unknown
 
 # AGENTS.md is whitelisted because it records the shared banner provenance.
 no_foreign_branding() {

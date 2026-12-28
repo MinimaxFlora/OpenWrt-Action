@@ -51,6 +51,14 @@ and a first-boot script that writes the matching feed URL.
 by default) in the same environment, so the exact error line is
 visible without a full build.
 
+**Actions → Build U-Boot** is a separate manual workflow with no
+inputs: it builds FIP and BL2 images for every MT798x model from
+Yuzhii0718/bl-mt798x-dhcpd `master` (version 2025, default variant,
+bootstrap failsafe theme, `MULTI_LAYOUT` + `FIXED_MTDPARTS`, build
+log, BL2 copied) on `ubuntu-26.04` and publishes the fixed `uboot`
+release with shortened asset names. It does not need the toolchain
+cache.
+
 Every build clones the `kernel-7.4` branch of `zerowrt/zerowrt`
 with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
 and non-shared packages (fixed in `config/x86_64.config`), and publishes

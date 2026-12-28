@@ -205,4 +205,17 @@ the verbose log is still uploaded as the `debug-log` artifact.
 
 Retention is enforced by `scripts/cleanup.sh` with the `gh` CLI, so no
 third-party deletion action receives write access. It is manual only,
-defaults to dry-run, and never deletes the fixed `x86_64`, `mediatek_filogic`, or `kmod-*` releases.
+deletes for real by default (`dry_run` is opt-in), and never deletes
+the fixed `x86_64`, `mediatek_filogic`, `uboot`, or `kmod-*` releases.
+
+### U-Boot from upstream, fixed parameters
+
+`uboot.yml` is manual only with no inputs: it clones
+Yuzhii0718/bl-mt798x-dhcpd `master`, writes the all-boards `.config`
+(version 2025, default variant, bootstrap theme, multi-layout plus
+fixed mtdparts, build log, copy BL2), and runs upstream's own
+`make ... build` on `ubuntu-26.04`. Upstream's dependency list only
+exists for 22.04, so the workflow installs the same packages adapted
+to 26.04 (no python2.7, `qemu-user-binfmt` instead of
+`qemu-user-static`). Asset names are shortened by
+`scripts/uboot-rename.sh` and published to the fixed `uboot` release.

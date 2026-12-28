@@ -32,7 +32,8 @@
 - 設定の情報源はデバイスごとの diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`）で、`CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` を含みます。
 - キャッシュは GHCR 上のプリビルド済みツールチェーンイメージのみです。`actions/cache` は使わないため、リポジトリの 10 GB キャッシュ上限に当たりません。復元前にソースの mtime を各リポジトリの HEAD コミット時刻に固定するため、stamp 名はチェックアウト時刻ではなくキャッシュと一致します。
 - 各ビルドはデバイスの固定リリース（`x86_64` または `mediatek_filogic`、タグと名前は同じ）を公開して前回分を置き換え、デフォルト名のファームウェアイメージ、マニフェスト、展開済み `.config`、ダウンロード後そのまま検証できる `sha256sums` を含みます。
-- 専用のクリーンアップワークフローが古いリリースと実行履歴を削除し、デフォルトはドライランで、`x86_64`、`mediatek_filogic`、共有の `kmod-snapshot` リリースは決して削除しません。
+- 専用のクリーンアップワークフローが古いリリースと実行履歴を削除し、`x86_64`、`mediatek_filogic`、`uboot`、共有の `kmod-snapshot` リリースは決して削除しません。
+- 手動の U-Boot ワークフローが [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) から全 MT798x モデル向けの FIP と BL2 イメージをビルドし、短縮したアセット名で固定の `uboot` リリースへ公開します。
 
 ## ビルド方法
 
@@ -63,9 +64,13 @@ sha256sum -c *sha256sums
 
 UEFI ブートには `combined-efi` イメージ、レガシー BIOS ブートには通常の `combined` イメージを使います。デフォルト LAN アドレスは `10.0.0.1` です。事前に設定をバックアップしてください。書き込みは自己責任です。
 
+## U-Boot
+
+**Build U-Boot** ワークフローは手動専用で、[Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) の `master` ブランチから、固定パラメータ（バージョン 2025、デフォルトバリアント、bootstrap フェイルセーフテーマ、`MULTI_LAYOUT` と `FIXED_MTDPARTS` 有効、ビルドログ保存、BL2 イメージのコピー）で全 MT798x モデル向けの FIP と BL2 イメージをビルドします。固定の `uboot` リリース（タグと名前は同じ）を公開して前回分を置き換え、アセット名からは上流のバージョン、作者、md5、タイムスタンプの部分を取り除きます。例：`fip-mt7981_comfast_cf-wr632ax_dhcpd-fixed-parts-multi-layout.bin`。U-Boot を書き込む前に上流の README を読んでください。書き込みは自己責任です。
+
 ## クリーンアップ
 
-**Cleanup** ワークフローは手動専用で、デフォルトはドライランのため、最初の実行では削除対象を表示するだけです。固定の `x86_64`、`mediatek_filogic`、`kmod-*` リリース（決して削除しません）とは別に最新のリリース 10 件を保持し、30 日より古い完了済み実行履歴を削除します（各ワークフローの最新 10 件は常に保持）。開始時に `keep_releases`、`keep_run_days`、`dry_run` を調整できます。
+**Cleanup** ワークフローは手動専用で、デフォルトでは実際に削除します。削除対象を表示するだけにするには `dry_run` をオンにしてください。固定の `x86_64`、`mediatek_filogic`、`uboot`、`kmod-*` リリース（決して削除しません）とは別に最新のリリース 10 件を保持し、30 日より古い完了済み実行履歴を削除します（各ワークフローの最新 10 件は常に保持）。開始時に `keep_releases`、`keep_run_days`、`keep_runs_per_workflow`、`dry_run` を調整できます。
 
 ## 仕組み
 

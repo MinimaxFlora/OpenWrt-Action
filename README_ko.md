@@ -32,7 +32,8 @@
 - 설정 정보 출처는 장치별 diffconfig(`config/x86_64.config`, `config/mediatek_filogic.config`)이며, `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`를 포함합니다.
 - 캐시는 GHCR의 미리 빌드된 툴체인 이미지 하나뿐입니다. `actions/cache`를 쓰지 않아 저장소 10 GB 캐시 한도에 걸리지 않습니다. 복원 전에 소스 mtime을 각 저장소의 HEAD 커밋 시간으로 고정하므로 stamp 이름이 체크아웃 시간이 아닌 캐시와 일치합니다.
 - 모든 빌드는 장치의 고정 릴리스(`x86_64` 또는 `mediatek_filogic`, 태그와 이름 동일)를 게시해 이전 릴리스를 교체하며, 기본 이름의 펌웨어 이미지, 매니페스트, 확장된 `.config`, 다운로드 후 바로 검증할 수 있는 `sha256sums`가 포함됩니다.
-- 별도의 정리 워크플로가 오래된 릴리스와 실행 기록을 삭제하며, 기본값은 드라이런이고 `x86_64`, `mediatek_filogic`, 공유 `kmod-snapshot` 릴리스는 절대 삭제하지 않습니다.
+- 별도의 정리 워크플로가 오래된 릴리스와 실행 기록을 삭제하며, `x86_64`, `mediatek_filogic`, `uboot`, 공유 `kmod-snapshot` 릴리스는 절대 삭제하지 않습니다.
+- 수동 U-Boot 워크플로가 [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd)에서 모든 MT798x 모델용 FIP와 BL2 이미지를 빌드해 짧아진 자산 이름으로 고정된 `uboot` 릴리스에 게시합니다.
 
 ## 빌드 방법
 
@@ -63,9 +64,13 @@ sha256sum -c *sha256sums
 
 UEFI 부팅에는 `combined-efi` 이미지를, 레거시 BIOS 부팅에는 일반 `combined` 이미지를 사용하세요. 기본 LAN 주소는 `10.0.0.1`입니다. 먼저 설정을 백업하세요. 플래싱은 본인 책임입니다.
 
+## U-Boot
+
+**Build U-Boot** 워크플로는 수동 전용이며, [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd)의 `master` 브랜치에서 고정 매개변수(버전 2025, 기본 변형, bootstrap 페일세이프 테마, `MULTI_LAYOUT`와 `FIXED_MTDPARTS` 활성화, 빌드 로그 저장, BL2 이미지 복사)로 모든 MT798x 모델용 FIP와 BL2 이미지를 빌드합니다. 고정된 `uboot` 릴리스(태그와 이름 동일)를 게시해 이전 릴리스를 교체하며, 자산 이름에서는 업스트림의 버전, 작성자, md5, 타임스탬프 부분을 제거합니다. 예: `fip-mt7981_comfast_cf-wr632ax_dhcpd-fixed-parts-multi-layout.bin`. U-Boot를 플래싱하기 전에 업스트림 README를 읽으세요. 플래싱은 본인 책임입니다.
+
 ## 정리
 
-**Cleanup** 워크플로는 수동 전용이며 기본값이 드라이런이라 첫 실행에서는 삭제 대상만 출력합니다. 고정된 `x86_64`, `mediatek_filogic`, `kmod-*` 릴리스(절대 삭제하지 않음)와 별도로 최신 릴리스 10개를 유지하고 30일보다 오래된 완료 실행 기록을 삭제합니다(각 워크플로의 최신 10개는 항상 유지). 시작할 때 `keep_releases`, `keep_run_days`, `dry_run`을 조정할 수 있습니다.
+**Cleanup** 워크플로는 수동 전용이며 기본적으로 실제로 삭제합니다. 삭제 대상만 출력하려면 `dry_run`을 켜세요. 고정된 `x86_64`, `mediatek_filogic`, `uboot`, `kmod-*` 릴리스(절대 삭제하지 않음)와 별도로 최신 릴리스 10개를 유지하고 30일보다 오래된 완료 실행 기록을 삭제합니다(각 워크플로의 최신 10개는 항상 유지). 시작할 때 `keep_releases`, `keep_run_days`, `keep_runs_per_workflow`, `dry_run`을 조정할 수 있습니다.
 
 ## 동작 방식
 

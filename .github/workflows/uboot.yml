@@ -1,0 +1,147 @@
+# U-Boot (FIP + BL2) for every MT798x board, built from the upstream
+# bl-mt798x-dhcpd master branch with fixed parameters; manual only, so
+# pushing code never compiles it.
+name: Build U-Boot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uboot
+  cancel-in-progress: false
+
+# Fixed build parameters, mirroring the upstream FIP workflow inputs:
+# MODEL=all, branch master, VERSION=2025, VARIANT=default,
+# FSTHEME=bootstrap, MULTI_LAYOUT + FIXED_MTDPARTS, build log, copy BL2.
+env:
+  UBOOT_REPO: https://github.com/Yuzhii0718/bl-mt798x-dhcpd
+  UBOOT_BRANCH: master
+  UBOOT_VERSION: "2025"
+
+jobs:
+  uboot:
+    name: Build U-Boot for all models
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v7
+
+      - name: Clone upstream bl-mt798x-dhcpd
+        run: |
+          git clone --depth 1 --branch "$UBOOT_BRANCH" \
+            "$UBOOT_REPO" bl-mt798x-dhcpd
+          echo "UBOOT_SHA=$(git -C bl-mt798x-dhcpd rev-parse HEAD)" \
+            >> "$GITHUB_ENV"
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          # Upstream's depends/ubuntu-22.04 list adapted to 26.04:
+          # python2.7 is gone (build.sh only needs python3) and
+          # qemu-user-static is now qemu-user-binfmt.
+          sudo apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu build-essential flex bison libssl-dev \
+            device-tree-compiler qemu-user-binfmt gcc-arm-linux-gnueabi \
+            nodejs npm
+
+      - name: Generate upstream .config for all boards
+        run: |
+          cd bl-mt798x-dhcpd
+          # The u-boot build system requires this file to exist.
+          touch uboot-mtk-20250711/.config
+          cat > .config <<'EOF'
+          CONFIG_BUILD_FIP=y
+          # CONFIG_BUILD_ATF is not set
+          # CONFIG_BUILD_GPT is not set
+          CONFIG_BUILD_ALL_BOARDS=y
+          CONFIG_VERSION_2025=y
+          # CONFIG_VERSION_SP1 is not set
+          # CONFIG_VERSION_SP2 is not set
+          CONFIG_VARIANT_DEFAULT=y
+          CONFIG_FSTHEME_BOOTSTRAP=y
+          CONFIG_MULTI_LAYOUT=y
+          CONFIG_FIXED_MTDPARTS=y
+          CONFIG_COPY_BL2=y
+          CONFIG_BUILD_LOG=y
+          CONFIG_SILENT=y
+          EOF
+          make -s board-configs VERSION="$UBOOT_VERSION" VARIANT=default \
+            | sort -u > ../model-list-2025.txt
+          wc -l ../model-list-2025.txt
+
+      # One board failing must not lose every other board's images; the
+      # job still fails at the end when this step fails.
+      - name: Build FIP and BL2 for all models
+        id: build
+        continue-on-error: true
+        run: |
+          cd bl-mt798x-dhcpd
+          make VERSION="$UBOOT_VERSION" VARIANT=default \
+            FSTHEME=bootstrap MULTI_LAYOUT=1 FIXED_MTDPARTS=1 \
+            COPY_BL2=1 BUILD_LOG=1 SILENT=Y build
+
+      - name: Organize and rename images
+        run: |
+          bash scripts/uboot-rename.sh bl-mt798x-dhcpd/output upload
+          if compgen -G 'bl-mt798x-dhcpd/output/build-*.log' >/dev/null; then
+            (cd bl-mt798x-dhcpd/output && \
+              tar -czf "$GITHUB_WORKSPACE/upload/build-logs.tar.gz" \
+                build-*.log)
+          fi
+          cp model-list-2025.txt upload/
+          cd upload
+          rm -f sha256sums
+          sha256sum -- * > sha256sums
+          ls -l
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: uboot
+          path: upload/*
+          retention-days: 14
+
+      - name: Generate release notes
+        run: |
+          {
+            echo "U-Boot (FIP + BL2) for all MT798x models, built from"
+            echo "[Yuzhii0718/bl-mt798x-dhcpd]($UBOOT_REPO)"
+            echo "branch \`$UBOOT_BRANCH\` at \`$UBOOT_SHA\`."
+            echo
+            echo "- Target models: all"
+            echo "- Version: $UBOOT_VERSION"
+            echo "- Variant: default"
+            echo "- Failsafe theme: bootstrap"
+            echo "- MULTI_LAYOUT and FIXED_MTDPARTS enabled"
+            echo "- Build log and BL2 images included"
+            echo
+            echo "Asset names drop the upstream version, author, md5,"
+            echo "and timestamp segments; verify downloads with"
+            echo "\`sha256sum -c sha256sums\`. Flashing U-Boot is at"
+            echo "your own risk; see the upstream README first."
+          } > release-notes.md
+
+      - name: Remove previous uboot release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete uboot --yes --cleanup-tag || true
+
+      - name: Publish uboot release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: uboot
+          name: uboot
+          body_path: release-notes.md
+          files: upload/*
+
+      - name: Fail when some boards failed to build
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "error: some boards failed; published images are partial" >&2
+          exit 1

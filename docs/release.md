@@ -11,6 +11,9 @@ release notes comes from the built manifest.
 | Release tag and name | `x86_64` / `mediatek_filogic` | `x86_64` |
 | Kmod release tag and name (shared, accumulating) | `kmod-snapshot` | `kmod-snapshot` |
 | Kmod archive asset | `<target>-7.4-<vermagic>-r1.tar.gz` | `x86_64-7.4-<vermagic>-r1.tar.gz`, `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` |
+| U-Boot release tag and name | `uboot` | `uboot` |
+| U-Boot FIP image | `fip-<soc>_<board>_dhcpd-fixed-parts-multi-layout.bin` | `fip-mt7986_ruijie_rg-x60-new_dhcpd-fixed-parts-multi-layout.bin` |
+| U-Boot BL2 image | `bl2-<soc>_<board>.img` | `bl2-mt7986_ruijie_rg-x60-new.img` |
 | Firmware image | `zerowrt-x86-64-generic-*.img.gz` / `zerowrt-mediatek-filogic-ruijie_rg-x60-new-*-sysupgrade.bin` | `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz` |
 
 ## Contents
@@ -49,18 +52,35 @@ by every successful build and replaces the previous one (old release and
 tag are deleted first, so assets never accumulate); it is the durable
 download linked from the READMEs. Both contain the same `upload/` files.
 
+## U-Boot release
+
+The manual **Build U-Boot** workflow builds FIP and BL2 images for
+every MT798x model from the `master` branch of
+[Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd)
+(version 2025, default variant, bootstrap failsafe theme,
+`MULTI_LAYOUT` + `FIXED_MTDPARTS`, build log, BL2 copied) on an
+`ubuntu-26.04` runner and publishes the fixed `uboot` release,
+replacing the previous one. `scripts/uboot-rename.sh` shortens the
+upstream asset names by dropping the version, author, md5, and
+timestamp segments, keeping SoC, board, and feature suffixes. The
+release also carries `build-logs.tar.gz`, `model-list-2025.txt`, and
+`sha256sums`. One board failing does not lose the others: the
+successful images are published and the job then fails, so a red run
+means the release is partial.
+
 ## Cleanup policy
 
-The **Cleanup** workflow is manual only and defaults to dry-run. With
-`dry_run` off, `scripts/cleanup.sh`:
+The **Cleanup** workflow is manual only and deletes for real by
+default; turn `dry_run` on to only print what would be deleted.
+`scripts/cleanup.sh`:
 
 - keeps the newest `keep_releases` releases (default 10) besides the
-  fixed `x86_64`, `mediatek_filogic`, and `kmod-*` releases
+  fixed `x86_64`, `mediatek_filogic`, `uboot`, and `kmod-*` releases
   (including the shared `kmod-snapshot`), which are never deleted,
   and deletes the rest together with their tags;
 - deletes completed workflow runs older than `keep_run_days` (default 30),
-  always keeping the newest 10 runs per workflow and never deleting the
-  current run.
+  always keeping the newest `keep_runs_per_workflow` runs per workflow
+  (default 10) and never deleting the current run.
 
-Run it once with the default dry-run and read the log before deleting
-anything for real.
+One failed deletion does not stop the rest; the summary line reports
+how many releases and runs were deleted and how many failed.

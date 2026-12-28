@@ -316,8 +316,18 @@ OTA matching and user expectations.
 
 Fix the generating code so the next build publishes correctly.
 Hand-editing a release hides the bug and the next build reintroduces
-it. Cleanup never deletes the fixed `x86_64`, `mediatek_filogic`, or
-`kmod-*` releases (including the shared `kmod-snapshot`). Kmod
+it. Cleanup never deletes the fixed `x86_64`, `mediatek_filogic`,
+`uboot`, or `kmod-*` releases (including the shared `kmod-snapshot`).
+
+### Cleanup dry-run default deleted nothing (verified, fixed)
+
+Run 51505850093 (2026-12-24) succeeded yet deleted no runs: the log
+shows `DRY_RUN: true` (the old default) with `keep_run_days=0`, so it
+only printed nine `[dry-run] would delete` lines. Permissions were
+already correct (`actions: write`); the trap was the default plus the
+hidden keep-newest-10-per-workflow rule. Cleanup now deletes for real
+by default (`dry_run` opt-in), exposes `keep_runs_per_workflow`, and
+prints a summary count; do not restore the dry-run default. Kmod
 publishing only adds an archive or replaces the same-named one; it
 never deletes the shared release, the other target's assets, or old
 kernels' assets, and a new kernel only adds — old assets and old
@@ -587,7 +597,7 @@ from plausibility.
    recursive deletes under `dl/`.
 6. For release changes: no `~` in tags or asset names; default
    firmware names; cleanup still protects `x86_64`,
-   `mediatek_filogic`, and `kmod-*`.
+   `mediatek_filogic`, `uboot`, and `kmod-*`.
 7. Push once, batched, no empty commits. Trigger a build only on
    the maintainer's explicit instruction, then watch it to the end:
    failure means read the retry log, fix the proven cause, and

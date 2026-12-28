@@ -1,4 +1,5 @@
-# Cleanup deletes releases and runs, so it is manual and dry-run by default.
+# Cleanup deletes releases and runs, so it is manual only; starting it
+# deletes for real unless dry_run is explicitly turned on.
 name: Cleanup
 
 on:
@@ -14,11 +15,16 @@ on:
         required: true
         type: string
         default: "30"
+      keep_runs_per_workflow:
+        description: Newest runs per workflow to always keep
+        required: true
+        type: string
+        default: "10"
       dry_run:
-        description: Only print what would be deleted
+        description: Only print what would be deleted, delete nothing
         required: true
         type: boolean
-        default: true
+        default: false
 
 # Deleting releases needs contents write; deleting runs needs actions write.
 permissions:
@@ -40,5 +46,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           KEEP_RELEASES: ${{ inputs.keep_releases }}
           KEEP_RUN_DAYS: ${{ inputs.keep_run_days }}
+          KEEP_RUNS_PER_WORKFLOW: ${{ inputs.keep_runs_per_workflow }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: bash scripts/cleanup.sh

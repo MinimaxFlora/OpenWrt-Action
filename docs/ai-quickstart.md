@@ -43,7 +43,8 @@ entry into the shared OTA index. Details in
 | `.github/workflows/build-mediatek.yml` | Reusable mediatek/filogic build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entry. |
 | `.github/workflows/toolchain-mediatek.yml` | Manual mediatek tools/toolchain prebuild into its own GHCR cache image. |
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
-| `.github/workflows/cleanup.yml` | Manual retention cleanup, dry-run by default. |
+| `.github/workflows/cleanup.yml` | Manual retention cleanup; deletes for real unless `dry_run` is on. |
+| `.github/workflows/uboot.yml` | Manual all-model U-Boot (FIP + BL2) build from Yuzhii0718/bl-mt798x-dhcpd master, fixed `uboot` release. |
 | `.github/workflows/toolchain.yml` | Manual entry with device choice for toolchain prebuilds. |
 | `.github/workflows/toolchain-x86_64.yml` | Reusable x86_64 tools/toolchain prebuild into the GHCR cache image. |
 | `.github/workflows/debug.yml` | Manual verbose single-package build for error diagnosis. |
@@ -55,6 +56,7 @@ entry into the shared OTA index. Details in
 | `scripts/organize-firmware.sh` | Collect default-named artifacts, regenerate `sha256sums`. |
 | `scripts/release-notes.sh` | Generate traceable release notes. |
 | `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
+| `scripts/uboot-rename.sh` | Shorten upstream FIP/BL2 asset names for the `uboot` release. |
 | `scripts/clone-extra-packages.sh` | Clone Nikki, swap in sbwml nginx (uhttpd out of LuCI deps), uwsgi/rpcd timeouts, bash root shell. |
 | `scripts/restore-mtime.py` | Pin source mtimes to each repository's HEAD time so stamp names survive the cache restore. |
 | `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
@@ -99,7 +101,13 @@ entry into the shared OTA index. Details in
   config sources, including `CONFIG_TESTING_KERNEL=y`,
   `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - Cleanup workflow inputs reach shell only through `env:`, never
-  interpolated into `run:` scripts.
+  interpolated into `run:` scripts. Cleanup deletes for real by
+  default and never prunes `x86_64`, `mediatek_filogic`, `uboot`, or
+  `kmod-*` releases.
+- `uboot.yml` is manual only with fixed parameters (all models,
+  upstream master, version 2025, default variant, bootstrap theme,
+  multi-layout + fixed mtdparts, build log, copy BL2) and publishes
+  the fixed `uboot` release with shortened asset names.
 - GHCR is the only cache (see `architecture.md` "Cache"): never add
   `actions/cache` steps back (old ccache/`dl/` entries blew the
   10 GB repository limit and carried a corrupted go-mod-cache),
@@ -139,5 +147,9 @@ works; only a maintainer-triggered manual build proves that.
   the exact commit recorded in the release notes or run
   log before changing this repository.
 - Release or cleanup failures belong to `scripts/release-notes.sh`,
-  `scripts/cleanup.sh`, or workflow permissions; cleanup always starts as
-  a dry-run.
+  `scripts/cleanup.sh`, or workflow permissions; cleanup deletes for
+  real unless `dry_run` was turned on, and its summary line says how
+  much was deleted.
+- U-Boot build failures belong to the upstream tree or the 26.04
+  dependency adaptation in `uboot.yml`; a red run with a published
+  release means some boards failed and the release is partial.
