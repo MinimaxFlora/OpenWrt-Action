@@ -8,3 +8,8 @@ kmod-feed/
 pages-site/
 openwrt-25.12.json
 x86_64-*.tar.gz
+__pycache__/
+mediatek_filogic-*.tar.gz
+qualcommax_ipq60xx-*.tar.gz
+base_compilation_marker
+pages-site.tmp.json

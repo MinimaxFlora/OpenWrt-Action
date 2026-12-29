@@ -72,7 +72,8 @@ kernel, and per-arch release are fixed. Qualcommax builds five 6 MiB-kernel devi
 (qualcommax_ipq60xx_6m) or the other 19 ipq60xx devices
 (qualcommax_ipq60xx) in one run (multi-profile, per-device rootfs);
 both variants share the release tag, kmod prefix/feed, and OTA
-identity, so the later build replaces the shared release assets.
+identity, so publishing appends to the shared release and
+keeps the other variant's assets.
 
 ### Own dependency script
 
@@ -177,8 +178,9 @@ to `MinimaxFlora/openwrt_core` so its sync workflow runs immediately.
 Cross-repository dispatch cannot use `GITHUB_TOKEN`; it needs the
 `WORKFLOW_TOKEN` secret, a fine-grained PAT limited to `openwrt_core`
 with Contents read/write. The dispatch step is `continue-on-error`
-and `openwrt_core` also polls hourly, so a missing or expired token
-only delays the feed instead of blocking the firmware release.
+and there is no hourly poll, so a missing or expired token leaves
+the feed stale until a manual sync run, without blocking the
+firmware release.
 `openwrt_core` downloads those archives and serves the accumulating
 feed at kmod.tatalvpai.vip under `x86_64/<kernel-version>/` and
 `mediatek_filogic/<kernel-version>/`, keeping one Pages site per

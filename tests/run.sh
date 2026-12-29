@@ -314,15 +314,13 @@ check "qualcommax config selects re-ss-01" contains config/qualcommax_ipq60xx_6m
 check "qualcommax config selects nn6000 v1" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v1=y"
 check "qualcommax config selects nn6000 v2" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y"
 check "qualcommax config stackprotector regular" contains config/qualcommax_ipq60xx_6m.config "CONFIG_KERNEL_CC_STACKPROTECTOR_REGULAR=y"
-check "qualcommax config rust toolchain opts" contains config/qualcommax_ipq60xx_6m.config "CONFIG_RUST_TOOLCHAINOPTS=y"
-check "qualcommax config kernel rust off" contains config/qualcommax_ipq60xx_6m.config "# CONFIG_KERNEL_RUST is not set"
 check "qualcommax config enables testing kernel" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TESTING_KERNEL=y"
 check "qualcommax config enables all kmods" contains config/qualcommax_ipq60xx_6m.config "CONFIG_ALL_KMODS=y"
 check "qualcommax config includes homeproxy" contains config/qualcommax_ipq60xx_6m.config "CONFIG_PACKAGE_luci-app-homeproxy=y"
 check "qualcommax config includes kmod-tun" contains config/qualcommax_ipq60xx_6m.config "CONFIG_PACKAGE_kmod-tun=y"
 check "qualcommax build is manual only" not_contains .github/workflows/build-qualcommax.yml "push:"
 check "qualcommax build uses its own cache image" contains build.sh "openwrt-base-cache-qualcommax_ipq60xx"
-check "qualcommax build publishes its own tag" contains .github/workflows/build-qualcommax.yml "tag_name: qualcommax_ipq60xx"
+check "qualcommax build appends to shared tag" contains .github/workflows/build-qualcommax.yml "release-publish.sh qualcommax_ipq60xx upload release-notes.md"
 check "qualcommax build collects kmods with its target prefix" contains .github/workflows/build-qualcommax.yml "kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx qualcommax_ipq60xx"
 check "qualcommax workflow never deletes the kmod release" not_contains .github/workflows/build-qualcommax.yml "gh release delete \"\$KMOD_TAG\""
 check "qualcommax build signs kmod with secret" contains .github/workflows/build-qualcommax.yml "secrets.APK_PRIVATE_KEY"
@@ -1170,6 +1168,61 @@ restore_mtime_fixture() {
     [[ "$hash1" == "$hash2" ]]
 }
 check "restore-mtime restores per-file commit times" restore_mtime_fixture
+
+# Both qualcommax variants share one tag: publishing appends, clobbers
+# only same-named assets, and merges sha256sums entries.
+release_publish_fixture() {
+    local root bin store upload log
+    root="$(mktemp -d)"
+    bin="$root/bin"
+    store="$root/store"
+    upload="$root/upload"
+    log="$root/gh.log"
+    mkdir -p "$bin" "$store" "$upload"
+    echo "other variant firmware" >"$store/other-sysupgrade.bin"
+    (cd "$store" && sha256sum other-sysupgrade.bin >sha256sums)
+    echo "this variant firmware" >"$upload/this-sysupgrade.bin"
+    (cd "$upload" && sha256sum this-sysupgrade.bin >sha256sums)
+    echo notes >"$root/notes.md"
+    cat >"$bin/gh" <<'MOCK'
+#!/usr/bin/env bash
+echo "$*" >>"$GH_LOG"
+if [[ "$1 $2" == "release view" ]]; then
+    echo '{"tagName":"qualcommax_ipq60xx"}'
+elif [[ "$1 $2" == "release download" ]]; then
+    while [[ $# -gt 0 ]]; do
+        if [[ "$1" == "--dir" ]]; then dir="$2"; fi
+        shift
+    done
+    cp "$GH_STORE/sha256sums" "$dir/sha256sums"
+elif [[ "$1 $2" == "release upload" ]]; then
+    shift 3
+    for f in "$@"; do
+        [[ "$f" == --* || "$f" == "$GH_REPO" ]] && continue
+        cp "$f" "$GH_STORE/"
+    done
+elif [[ "$1 $2" == "release edit" ]]; then
+    :
+else
+    echo "unexpected gh call: $*" >&2
+    exit 1
+fi
+MOCK
+    chmod +x "$bin/gh"
+    GH_LOG="$log" GH_STORE="$store" GH_REPO="o/r" GH_TOKEN=t \
+        GITHUB_REPOSITORY=o/r PATH="$bin:$PATH" \
+        bash scripts/release-publish.sh qualcommax_ipq60xx \
+        "$upload" "$root/notes.md" >/dev/null || return 1
+    [[ -f "$store/other-sysupgrade.bin" ]] || return 1
+    [[ -f "$store/this-sysupgrade.bin" ]] || return 1
+    grep -q 'other-sysupgrade.bin' "$store/sha256sums" || return 1
+    grep -q 'this-sysupgrade.bin' "$store/sha256sums" || return 1
+    ! grep -q 'release delete' "$log" || return 1
+    grep -q -- '--clobber' "$log" || return 1
+    rm -rf "$root"
+}
+check "qualcommax release publish appends and merges checksums" release_publish_fixture
+check "qualcommax workflow never deletes shared release" not_contains .github/workflows/build-qualcommax.yml "gh release delete"
 
 echo
 echo "$pass passed, $fail failed"

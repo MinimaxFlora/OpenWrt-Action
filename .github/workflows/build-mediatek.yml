@@ -148,8 +148,8 @@ jobs:
         run: bash scripts/kmod-publish.sh "$KMOD_TARGET"
 
       # Cross-repository dispatch needs a PAT; GITHUB_TOKEN stays in-repo.
-      # Failure must not block the firmware release: openwrt_core also
-      # polls hourly, so a missing WORKFLOW_TOKEN only delays the feed.
+      # Failure must not block the firmware release; no hourly poll
+      # exists, so a missing WORKFLOW_TOKEN needs a manual sync run.
       - name: Sync kernel modules
         if: steps.kmod.outputs.published != 'true'
         continue-on-error: true

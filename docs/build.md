@@ -36,8 +36,8 @@ event to `MinimaxFlora/openwrt_core` (via the `WORKFLOW_TOKEN`
 secret, a fine-grained PAT with Contents read/write on that
 repository only); `openwrt_core` then syncs the archives into the
 accumulating feed at https://kmod.tatalvpai.vip/x86_64/ and
-https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/ right away, with an
-hourly poll as fallback if the dispatch fails.
+https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/ right away; there is no hourly poll, so a failed dispatch needs a
+manual sync run in openwrt_core.
 This repository's own Pages site only serves the OTA index at
 https://api.tatalvpai.vip/openwrt-25.12.json from the `api` branch:
 one index shared by all targets, each build merging its own device

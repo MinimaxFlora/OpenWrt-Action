@@ -38,7 +38,7 @@
 ## 如何编译
 
 1. 先在 Actions 页面运行一次 **Build toolchain** 并选择同一设备，将预编译工具链缓存镜像发布到 GHCR；工具链、gcc 或配置变化时才需重跑。固件编译还会在内核 vermagic 变化时发布签名内核模块：两台设备都把带 target 前缀的归档（`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`）追加到同一个共享累积的 `kmod-snapshot` 版本，只添加或同名替换、永不删除旧内核资产，并同步到 https://kmod.tatalvpai.vip/x86_64/ 与 https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/；同时把本设备的条目合并进共享的 OTA 索引 https://api.tatalvpai.vip/openwrt-25.12.json，不会覆盖另一台设备的条目；**Debug package** 可详细编译单个包以查看确切报错。
-2. 打开 [Actions 页面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，选择 **Build OpenWrt** 并选择 `x86_64` 或 `mediatek_filogic` 或 `qualcommax_ipq60xx`。
+2. 打开 [Actions 页面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，选择 **Build OpenWrt** 并选择 `x86_64` 或 `mediatek_filogic` 或 `qualcommax_ipq60xx_6m` / `qualcommax_ipq60xx`。
 3. 点击 **Run workflow**。
 4. 等待运行结束，下载所选设备的构建产物或版本附件。源码分支与内核固定。
 

@@ -22,7 +22,7 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   toolchain workflow when toolchain/gcc/config change. Mediatek and qualcommax mirror
   this with the reusable `toolchain-mediatek.yml`/`build-mediatek.yml`
   and `toolchain-qualcommax.yml`/`build-qualcommax.yml` workflows behind
-  the same device-choice entry, and the
+  the same arch-choice entry, and the
   `openwrt-base-cache-mediatek_filogic` /
   `openwrt-base-cache-qualcommax_ipq60xx` images; each cache must be
   built before that target's first firmware build. The two qualcommax
@@ -52,7 +52,8 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   the kmod.tatalvpai.vip Pages feed
   (`https://kmod.tatalvpai.vip/x86_64/<kernel-version>/packages.adb`
   and `https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/<kernel-version>/packages.adb`)
-  immediately, with its hourly poll as fallback. This repository
+  immediately; there is no hourly poll, so a failed dispatch
+  needs a manual sync run. This repository
   must not publish a kmod Pages branch. Its own Pages site is only
   the OTA API (`api` branch, api.tatalvpai.vip), one index shared by
   all targets: each build merges its own device entries into the
@@ -91,9 +92,10 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   qualcommax_ipq60xx builds the other 19 ipq60xx devices, both
   multi-profile with per-device rootfs; the other arches keep their
   single device. The two qualcommax variants share the release tag,
-  kmod prefix/feed, and OTA target identity, so a later variant build
-  replaces the shared release assets while the OTA merge keeps both
-  variants' disjoint device entries. Builds always clone the `kernel-7.4` branch
+  kmod prefix/feed, and OTA target identity, so publishing appends to the
+  shared release (same-named assets clobbered, the other variant's
+  assets and merged sha256sums entries kept) and the OTA merge keeps
+  both variants' disjoint device entries. Builds always clone the `kernel-7.4` branch
   of zerowrt/zerowrt and always publish their fixed release (tag and
   name: `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`),
   replacing the previous one.

@@ -1,5 +1,5 @@
 # One manual build publishes firmware, the OTA index, and kmods on a new vermagic.
-name: Build OpenWrt ${{ inputs.arch }}
+name: Build OpenWrt qualcommax
 
 on:
   workflow_call:
@@ -153,8 +153,8 @@ jobs:
         run: bash scripts/kmod-publish.sh "$KMOD_TARGET"
 
       # Cross-repository dispatch needs a PAT; GITHUB_TOKEN stays in-repo.
-      # Failure must not block the firmware release: openwrt_core also
-      # polls hourly, so a missing WORKFLOW_TOKEN only delays the feed.
+      # Failure must not block the firmware release; no hourly poll
+      # exists, so a missing WORKFLOW_TOKEN needs a manual sync run.
       - name: Sync kernel modules
         if: steps.kmod.outputs.published != 'true'
         continue-on-error: true
@@ -180,19 +180,11 @@ jobs:
           FLASHING_NOTE: Flash the squashfs-sysupgrade.bin via LuCI sysupgrade or U-Boot; do not preserve the closed-source configuration.
         run: bash scripts/release-notes.sh release-notes.md
 
-      # The fixed qualcommax_ipq60xx tag is replaced so old assets never accumulate.
-      - name: Remove previous qualcommax_ipq60xx release
+      # Both variants share this tag; append so the other variant stays.
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release delete qualcommax_ipq60xx --yes --cleanup-tag || true
-
-      - name: Publish release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: qualcommax_ipq60xx
-          name: qualcommax_ipq60xx
-          body_path: release-notes.md
-          files: upload/*
+        run: bash scripts/release-publish.sh qualcommax_ipq60xx upload release-notes.md
 
       # Shared with the other targets: merges this target into the one OTA index.
       - name: Publish OTA index to api Pages branch

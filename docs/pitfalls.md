@@ -378,10 +378,10 @@ to its own repository. The build sends `sync` to `openwrt_core`
 with the `WORKFLOW_TOKEN` secret, a fine-grained PAT limited to that
 repository with Contents read/write. If the secret is missing or
 expired, the dispatch step fails; it is `continue-on-error` and
-`openwrt_core` also polls hourly, so the feed is delayed, not lost,
-and the firmware release is not blocked. Do not remove the hourly
-poll because dispatch exists, and do not make dispatch a hard
-failure.
+there is no hourly poll (removed by maintainer order), so the feed
+stays stale until a manual sync run in openwrt_core, while the
+firmware release is not blocked. Do not make dispatch a hard
+failure, and do not re-add a schedule without the maintainer asking.
 
 ### Same vermagic means no kmod republish (by design)
 

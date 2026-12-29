@@ -1,5 +1,5 @@
 # Prebuilds tools and toolchain into a GHCR cache so builds skip the slowest phase.
-name: Build toolchain ${{ inputs.arch }}
+name: Build toolchain qualcommax
 
 on:
   workflow_call:
