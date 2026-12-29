@@ -78,19 +78,21 @@ if [ "$(uci -q get luci.diag.ping)" != "www.qq.com" ]; then
     uci commit luci
 fi
 
-# nginx
-uci set nginx.global.uci_enable='true'
-uci del nginx._lan
-uci del nginx._redirect2ssl
-uci add nginx server
-uci rename nginx.@server[0]='_lan'
-uci set nginx._lan.server_name='_lan'
-uci add_list nginx._lan.listen='80 default_server'
-uci add_list nginx._lan.listen='[::]:80 default_server'
-uci add_list nginx._lan.include='conf.d/*.locations'
-uci set nginx._lan.access_log='off; # logd openwrt'
-uci commit nginx
-service nginx restart
+# nginx (x86 only; mediatek/qualcommax serve LuCI via uhttpd)
+if [ -f /etc/config/nginx ]; then
+    uci set nginx.global.uci_enable='true'
+    uci del nginx._lan
+    uci del nginx._redirect2ssl
+    uci add nginx server
+    uci rename nginx.@server[0]='_lan'
+    uci set nginx._lan.server_name='_lan'
+    uci add_list nginx._lan.listen='80 default_server'
+    uci add_list nginx._lan.listen='[::]:80 default_server'
+    uci add_list nginx._lan.include='conf.d/*.locations'
+    uci set nginx._lan.access_log='off; # logd openwrt'
+    uci commit nginx
+    service nginx restart
+fi
 
 # Both targets share one OTA index; never clobber a user-configured api_url.
 [ -n "$(uci -q get ota.config.api_url)" ] ||

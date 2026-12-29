@@ -4,6 +4,7 @@
 set -euo pipefail
 
 openwrt_dir="${1:-openwrt}"
+target="${2:-}"
 mirror="https://init.cooluc.com"
 
 # Nikki stays out of the zerowrt feeds, so clone it at build time.
@@ -12,39 +13,42 @@ git clone --single-branch --filter=blob:none --branch main \
     https://github.com/nikkinikki-org/OpenWrt-nikki.git \
     "$openwrt_dir/package/nikki"
 
-# nginx: sbwml fork (newer, carries the zstd module upstream lacks).
-rm -rf "$openwrt_dir/feeds/packages/net/nginx"
-git clone --single-branch --filter=blob:none --branch openwrt-25.12 \
-    https://github.com/sbwml/feeds_packages_net_nginx.git \
-    "$openwrt_dir/feeds/packages/net/nginx"
-sed -i 's/procd_set_param stdout 1/procd_set_param stdout 0/g;s/procd_set_param stderr 1/procd_set_param stderr 0/g' \
-    "$openwrt_dir/feeds/packages/net/nginx/files/nginx.init"
+if [ "$target" = "x86_64" ]; then
+    # nginx: sbwml fork (newer, carries the zstd module upstream lacks).
+    rm -rf "$openwrt_dir/feeds/packages/net/nginx"
+    git clone --single-branch --filter=blob:none --branch openwrt-25.12 \
+        https://github.com/sbwml/feeds_packages_net_nginx.git \
+        "$openwrt_dir/feeds/packages/net/nginx"
+    sed -i 's/procd_set_param stdout 1/procd_set_param stdout 0/g;s/procd_set_param stderr 1/procd_set_param stderr 0/g' \
+        "$openwrt_dir/feeds/packages/net/nginx/files/nginx.init"
 
-# nginx ubus: LuCI fires many parallel requests, the default 2 is too few.
-sed -i 's/ubus_parallel_req 2/ubus_parallel_req 6/g' \
-    "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support"
-grep -q 'ubus_script_timeout' \
-    "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support" ||
-    sed -i '/ubus_parallel_req/a\        ubus_script_timeout 300;' \
+    # nginx ubus: LuCI fires many parallel requests, the default 2 is too few.
+    sed -i 's/ubus_parallel_req 2/ubus_parallel_req 6/g' \
         "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support"
+    grep -q 'ubus_script_timeout' \
+        "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support" ||
+        sed -i '/ubus_parallel_req/a\        ubus_script_timeout 300;' \
+            "$openwrt_dir/feeds/packages/net/nginx/files-luci-support/60_nginx-luci-support"
 
-# nginx config from the sbwml mirror; fail loud instead of shipping empty files.
-curl -fsSL "$mirror/openwrt/nginx/luci.locations" \
-    >"$openwrt_dir/feeds/packages/net/nginx/files-luci-support/luci.locations"
-curl -fsSL "$mirror/openwrt/nginx/uci.conf.template" \
-    >"$openwrt_dir/feeds/packages/net/nginx-util/files/uci.conf.template"
-sed -i '/\/etc\/nginx\/uci.conf.template/d' \
-    "$openwrt_dir/feeds/packages/net/nginx-util/Makefile"
+    # nginx config from the sbwml mirror; fail loud instead of shipping empty files.
+    curl -fsSL "$mirror/openwrt/nginx/luci.locations" \
+        >"$openwrt_dir/feeds/packages/net/nginx/files-luci-support/luci.locations"
+    curl -fsSL "$mirror/openwrt/nginx/uci.conf.template" \
+        >"$openwrt_dir/feeds/packages/net/nginx-util/files/uci.conf.template"
+    sed -i '/\/etc\/nginx\/uci.conf.template/d' \
+        "$openwrt_dir/feeds/packages/net/nginx-util/Makefile"
 
-# LuCI collections serve through nginx, so uhttpd leaves the dependency
-# chain. Current luci-light lists one dependency per line; the sbwml
-# inline patterns (+uhttpd / +luci ) match nothing in this feed.
-sed -i 's/^\t+uhttpd \\$/\t+luci-nginx/' \
-    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
-sed -i '/^\t+uhttpd-mod-ubus$/d' \
-    "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
-sed -i 's/+uhttpd +uhttpd-mod-ubus /+luci-nginx /g' \
-    "$openwrt_dir/feeds/packages/net/wg-installer/Makefile"
+    # LuCI collections serve through nginx, so uhttpd leaves the dependency
+    # chain. Current luci-light lists one dependency per line; the sbwml
+    # inline patterns (+uhttpd / +luci ) match nothing in this feed.
+    sed -i 's/^\t+uhttpd \\$/\t+luci-nginx/' \
+        "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+    sed -i '/^\t+uhttpd-mod-ubus$/d' \
+        "$openwrt_dir/feeds/luci/collections/luci-light/Makefile"
+    sed -i 's/+uhttpd +uhttpd-mod-ubus /+luci-nginx /g' \
+        "$openwrt_dir/feeds/packages/net/wg-installer/Makefile"
+
+fi
 
 # uwsgi: longer timeouts and more workers for slow LuCI pages.
 for ini in "$openwrt_dir"/feeds/packages/net/uwsgi/files-luci-support/luci-*.ini; do
