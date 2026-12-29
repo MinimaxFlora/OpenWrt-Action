@@ -71,8 +71,10 @@ upload_dir="${UPLOAD_DIR:-upload}"
 jobs="$(nproc)"
 
 # An existing tree is reused so local rebuilds stay incremental.
+# Blobless single-branch: per-file mtimes need commit history, and
+# historical blobs are the bulk a full clone would waste downloading.
 if [[ ! -d "$source_dir/.git" ]]; then
-    git clone --depth 1 --branch "$SOURCE_REF" \
+    git clone --single-branch --filter=blob:none --branch "$SOURCE_REF" \
         https://github.com/zerowrt/zerowrt.git "$source_dir"
 fi
 source_sha="$(git -C "$source_dir" rev-parse HEAD)"
@@ -86,6 +88,15 @@ fi
     ./scripts/feeds update -a
     ./scripts/feeds install -a
 )
+# The feeds script shallow-clones; unshallow blobless so per-file
+# mtimes exist without downloading historical blobs.
+for repo in "$source_dir" "$source_dir"/feeds/*; do
+    if [[ -d "$repo/.git" ]] &&
+        [[ "$(git -C "$repo" rev-parse --is-shallow-repository)" == "true" ]]; then
+        git -C "$repo" fetch --unshallow --filter=blob:none origin \
+            "$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
+    fi
+done
 bash scripts/clone-extra-packages.sh "$source_dir"
 # Deterministic source mtimes keep restored stamp names valid; see pitfalls.
 python3 scripts/restore-mtime.py "$source_dir"

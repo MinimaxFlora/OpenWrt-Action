@@ -7,13 +7,14 @@ openwrt_dir="${1:-openwrt}"
 mirror="https://init.cooluc.com"
 
 # Nikki stays out of the zerowrt feeds, so clone it at build time.
-git clone --depth 1 --branch main \
+# Blobless: restore-mtime.py needs history, not historical blobs.
+git clone --single-branch --filter=blob:none --branch main \
     https://github.com/nikkinikki-org/OpenWrt-nikki.git \
     "$openwrt_dir/package/nikki"
 
 # nginx: sbwml fork (newer, carries the zstd module upstream lacks).
 rm -rf "$openwrt_dir/feeds/packages/net/nginx"
-git clone --depth 1 --branch openwrt-25.12 \
+git clone --single-branch --filter=blob:none --branch openwrt-25.12 \
     https://github.com/sbwml/feeds_packages_net_nginx.git \
     "$openwrt_dir/feeds/packages/net/nginx"
 sed -i 's/procd_set_param stdout 1/procd_set_param stdout 0/g;s/procd_set_param stderr 1/procd_set_param stderr 0/g' \

@@ -100,7 +100,7 @@ no cache at all: a manual run recompiles tools/toolchain from
 scratch and publishes a fresh image. Do not re-add a restore step to
 "speed it up".
 
-### Clone mtimes renamed every stamp (verified, fixed, CI-unverified)
+### Clone mtimes renamed every stamp (verified, fixed)
 
 Symptom: the GHCR cache restored successfully, yet the firmware build
 recompiled tools/toolchain anyway.
@@ -114,40 +114,59 @@ rebuilds. The `cache-restore.sh` touch of `staging_dir`/`tmp` cannot
 help: it makes the restored stamps fresh, but under names the new
 checkout never asks for.
 
-Fix: `scripts/restore-mtime.py` runs in `build.sh` after
-`clone-extra-packages.sh` (so its sed/curl edits are covered) and
-before the cache restore, in both firmware and toolchain modes, so
-both sides compute identical stamp names. It discovers every git
-repository in the tree (main source, `feeds/*`, `package/nikki`, and
-nested swaps such as `feeds/packages/net/nginx`, innermost last so
-its time wins over paths the outer feed still tracks), resets each
-tracked file and its ancestor directories to that repository's HEAD
-commit time, pins the generated `package/feeds` symlinks without
-following them, never recreates tracked paths the nginx swap deleted,
-and leaves build outputs (`build_dir`, `staging_dir`, `dl`, `tmp`,
-`bin`) untouched. The cache-restore touch stays: restored stamps
-must also be newer than the source files.
+First fix, superseded: pin every file to its repository's HEAD commit
+time. Deterministic for one SHA, but any commit moved every file, so
+a one-line kernel-config fix in zerowrt invalidated all tools stamps
+and the firmware build recompiled tools despite the cache (verified
+2026-12-29, qualcommax first build). Regaining hits meant rerunning
+the 2.5-hour toolchain workflow after every source update, which
+costs far more than the history download it avoided.
 
-Difference from smallprogram: their Git Restore Mtime step restores
-each file's own last-commit time, which needs full history. Every
-clone here is `--depth 1` (main source, five feeds, Nikki, nginx),
-so per-file history does not exist; unshallowing six-plus
-repositories on every run would cost far more than the rebuild it
-saves. One HEAD time per repository is identical for the same SHA,
-which is what the stamp hash needs.
+Current fix: per-file last-commit times, the smallprogram
+Git Restore Mtime approach (their workflows clone the source
+`--single-branch` with full history and run `git log --name-only`,
+first sighting of a file wins). `scripts/restore-mtime.py` does the
+same in `build.sh` after `clone-extra-packages.sh` (so its sed/curl
+edits are covered; the edited files are tracked, so their commit
+times stay deterministic) and before the cache restore, in both
+firmware and toolchain modes. It discovers every git repository in
+the tree (main source, `feeds/*`, `package/nikki`, and nested swaps
+such as `feeds/packages/net/nginx`, innermost last so its times win
+over paths the outer feed still tracks), streams `git log` newest
+first until every tracked file has a time (committer time, so a
+cherry-pick still moves the mtime), sets directory times to their
+newest child, pins the generated `package/feeds` symlinks to their
+target directory's time without following them, never recreates
+tracked paths the nginx swap deleted, and leaves untracked files and
+build outputs (`build_dir`, `staging_dir`, `dl`, `tmp`, `bin`)
+untouched. The cache-restore touch stays: restored stamps must also
+be newer than the source files.
 
-Accepted cost: invalidation is coarser than per-file restore. Any
-commit to a repository moves all its files, so that repository's
-prepared stamps rename and its host packages rebuild even if the
-commit touched something else. Correctness is unaffected; only
-cache hits are. Consequences: after this fix lands, rerun the
-toolchain workflow once so the published cache carries deterministic
-stamp names (the previous cache was built from checkout times and
-will miss once), and rerun it after the source advances to regain
-full cache hits, as with toolchain/gcc/config changes. Verified
-locally with two shallow clones of the same SHA: the tools stamp
-input hash differed before the script and matched after; a full
-CI toolchain-plus-firmware cycle has not proven it yet.
+History without the bulk: clones are blobless
+(`--single-branch --filter=blob:none` for the source, Nikki, and the
+nginx swap; the feeds script shallow-clones, so `build.sh` then
+fetches `--unshallow --filter=blob:none` per feed). `git log
+--name-only` reads only commit/tree objects, so historical blobs are
+never downloaded. Measured locally 2026-12-29 (slow link, runner is
+faster): zerowrt/packages shallow 92 MB, blobless 132 MB for 73,374
+commits / 5,549 files, and the log scan fetched no blobs (pack object
+count unchanged); restoring that feed took about 20 s wall under
+local contention. Repository sizes via the GitHub API that day:
+zerowrt 1.12 GB, luci 328 MB, packages 71 MB, the other feeds and
+Nikki/nginx under 3 MB each, all-branches figures the single-branch
+blobless clone only partly downloads. That is minutes of download
+against a 2.5-hour toolchain rebuild per source update.
+
+Consequences: stamp names change once when this lands, so rerun the
+toolchain workflow once per target (x86_64, mediatek_filogic,
+qualcommax_ipq60xx) to republish caches with per-file stamp names;
+after that, a source or feed commit invalidates only the directories
+it touched. Rerun the toolchain workflow still when the toolchain,
+gcc version, or config changes. Verified locally with synthetic
+two-clone fixtures (only the touched directory's stamp-input hash
+moved; same SHA hashed identically) and on the real packages feed;
+a full CI toolchain-plus-firmware cycle has not proven it yet.
+`debug.yml` still shallow-clones without restore-mtime, as before.
 
 ### Release assets have a 2 GB limit; GHCR does not (verified)
 

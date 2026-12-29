@@ -70,7 +70,10 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   the cache restore in both modes: stamp names hash file mtimes, and
   fresh checkout times would rename them all and rebuild tools despite
   the restored cache (see `docs/pitfalls.md`); do not remove or reorder
-  it, and rerun the toolchain workflow after the source advances.
+  it. Clones stay blobless (`--filter=blob:none`, feeds unshallowed
+  blobless) so per-file last-commit times exist without historical
+  blobs; a source commit then invalidates only touched directories,
+  not the whole toolchain cache.
 - The manual `debug.yml` workflow verbose-builds one input package
   (`compile` or `host-compile`) in the same environment, but without
   the free-disk expansion or docker data-root move; do not add them

@@ -25,7 +25,7 @@ The x86 target defaults to kernel 6.18 and offers 7.4 as
 
 `free-disk` → checkout → `install-llvm` → `install-dependencies.sh` → clone
 source → feeds → `clone-extra-packages.sh` → `restore-mtime.py`
-(source mtimes pinned to each repository's HEAD time) → GHCR toolchain
+(source mtimes restored to each file's last-commit time) → GHCR toolchain
 restore (the only cache) → overlay →
 `prepare-config.sh` → config assertions →
 `make download` → compile → `organize-firmware.sh` → kmod collect and
@@ -61,7 +61,7 @@ entry into the shared OTA index. Details in
 | `scripts/cleanup.sh` | Prune releases and runs with the `gh` CLI. |
 | `scripts/uboot-rename.sh` | Shorten upstream FIP/BL2 asset names for the `uboot` release. |
 | `scripts/clone-extra-packages.sh` | Clone Nikki, swap in sbwml nginx (uhttpd out of LuCI deps), uwsgi/rpcd timeouts, bash root shell. |
-| `scripts/restore-mtime.py` | Pin source mtimes to each repository's HEAD time so stamp names survive the cache restore. |
+| `scripts/restore-mtime.py` | Restore source mtimes to each file's last-commit time so stamp names survive the cache restore. |
 | `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
 | `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |

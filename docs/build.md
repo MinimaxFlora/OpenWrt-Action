@@ -78,9 +78,10 @@ instead of cancelling each other.
 5. Updates and installs all feeds, then clones third-party packages
    that stay out of the zerowrt feeds (Nikki; Argon now lives in the zerowrt luci feed)
    into `openwrt/package/` with `scripts/clone-extra-packages.sh`,
-   then pins every source repository's file mtimes to its HEAD commit
-   time (`scripts/restore-mtime.py`, both build modes), because stamp
-   names hash mtimes and fresh checkout times would rename them all.
+   then restores every source file's mtime to its last-commit time
+   (`scripts/restore-mtime.py`, both build modes; clones are blobless
+   so history is cheap), because stamp names hash mtimes and fresh
+   checkout times would rename them all.
 6. Pulls the GHCR toolchain cache image (the only cache; there is
    no `actions/cache`) and restores `build_dir`/`staging_dir`/`dl`
    (`scripts/cache-restore.sh`, touching `staging_dir`/`tmp`

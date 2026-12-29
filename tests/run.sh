@@ -1089,7 +1089,8 @@ restore_mtime_fixture() {
     echo new >"$src/feeds/packages/net/nginx/Makefile"
     commit_at "$src/feeds/packages/net/nginx" "$nginx_ts" -A
     commit_at "$src/package/nikki" "$nikki_ts" -A
-    commit_at "$src" "$main_ts" tools package/base-files
+    commit_at "$src" "$main_ts" tools
+    commit_at "$src" "$((main_ts + 500))" package/base-files
     # Post-clone edits and checkout times must not survive the restore.
     echo edited >>"$src/package/base-files/files/etc/passwd"
     touch "$src/tools/foo/Makefile"
@@ -1099,12 +1100,12 @@ restore_mtime_fixture() {
     python3 scripts/restore-mtime.py "$src" >/dev/null || return 1
     [[ "$(mtime_of "$src/tools/foo/Makefile")" == "$main_ts" ]] || return 1
     [[ "$(mtime_of "$src/tools")" == "$main_ts" ]] || return 1
-    [[ "$(mtime_of "$src/package/base-files/files/etc/passwd")" == "$main_ts" ]] || return 1
+    [[ "$(mtime_of "$src/package/base-files/files/etc/passwd")" == "$((main_ts + 500))" ]] || return 1
     [[ "$(mtime_of "$src/feeds/packages/net/uwsgi/Makefile")" == "$feed_ts" ]] || return 1
     [[ "$(mtime_of "$src/feeds/packages/net/nginx/Makefile")" == "$nginx_ts" ]] || return 1
     [[ ! -e "$src/feeds/packages/net/nginx/old-only" ]] || return 1
     [[ "$(mtime_of "$src/package/nikki/Makefile")" == "$nikki_ts" ]] || return 1
-    [[ "$(mtime_of "$src/package/feeds/packages/nginx")" == "$main_ts" ]] || return 1
+    [[ "$(mtime_of "$src/package/feeds/packages/nginx")" == "$nginx_ts" ]] || return 1
     [[ "$(mtime_of "$src/build_dir/junk")" == "1600000000" ]] || return 1
     # A second checkout at a different wall-clock time hashes identically.
     local hash1 hash2
@@ -1114,7 +1115,7 @@ restore_mtime_fixture() {
     hash2="$(cd "$src" && find tools -printf '%p %T@\n' | LC_ALL=C sort | sha256sum)"
     [[ "$hash1" == "$hash2" ]]
 }
-check "restore-mtime pins every repository to its HEAD time" restore_mtime_fixture
+check "restore-mtime restores per-file commit times" restore_mtime_fixture
 
 echo
 echo "$pass passed, $fail failed"
