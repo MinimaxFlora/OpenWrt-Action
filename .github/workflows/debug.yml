@@ -54,10 +54,11 @@ jobs:
       - name: Install build dependencies
         run: bash scripts/install-dependencies.sh
 
+      # Blobless single-branch: restore-mtime needs history, not historical blobs.
       - name: Clone OpenWrt source
         id: source
         run: |
-          git clone --depth 1 --branch "$SOURCE_REF" \
+          git clone --single-branch --filter=blob:none --branch "$SOURCE_REF" \
             https://github.com/zerowrt/zerowrt.git openwrt
           source_sha="$(git -C openwrt rev-parse HEAD)"
           echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
@@ -65,13 +66,23 @@ jobs:
 
 
       - name: Update and install feeds
-        working-directory: openwrt
         run: |
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
+          (cd openwrt && ./scripts/feeds update -a && ./scripts/feeds install -a)
+          # The feeds script shallow-clones; unshallow blobless for per-file mtimes.
+          for repo in openwrt openwrt/feeds/*; do
+            if [ -d "$repo/.git" ] && [ "$(git -C "$repo" rev-parse --is-shallow-repository)" = "true" ]; then
+              git -C "$repo" fetch --unshallow --filter=blob:none origin \
+                "$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
+            fi
+          done
 
+      # Debug builds x86_64, so the nginx swap applies like the firmware build.
       - name: Clone extra packages
-        run: bash scripts/clone-extra-packages.sh openwrt
+        run: bash scripts/clone-extra-packages.sh openwrt x86_64
+
+      # Deterministic source mtimes keep restored stamp names valid; see pitfalls.
+      - name: Restore source mtimes
+        run: python3 scripts/restore-mtime.py openwrt
 
       - name: Log in to GHCR
         env:

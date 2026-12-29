@@ -166,7 +166,9 @@ gcc version, or config changes. Verified locally with synthetic
 two-clone fixtures (only the touched directory's stamp-input hash
 moved; same SHA hashed identically) and on the real packages feed;
 a full CI toolchain-plus-firmware cycle has not proven it yet.
-`debug.yml` still shallow-clones without restore-mtime, as before.
+`debug.yml` mirrors the same clone/unshallow/restore-mtime sequence
+before its cache restore (x86_64 target, so the nginx swap applies);
+a real debug run has not verified it yet.
 
 ### Release assets have a 2 GB limit; GHCR does not (verified)
 
