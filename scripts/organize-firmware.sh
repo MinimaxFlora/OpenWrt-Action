@@ -3,7 +3,8 @@ set -euo pipefail
 
 source_dir="${1:?usage: organize-firmware.sh <openwrt-source-dir> <output-dir>}"
 output_dir="${2:?usage: organize-firmware.sh <openwrt-source-dir> <output-dir>}"
-bin_dir="$source_dir/bin/targets/${TARGET_BIN_DIR:-x86/64}"
+target_bin_dir="${TARGET_BIN_DIR:-x86/64}"
+bin_dir="$source_dir/bin/targets/$target_bin_dir"
 
 if [[ ! -d "$bin_dir" ]]; then
     echo "error: firmware output directory not found: $bin_dir" >&2
@@ -12,7 +13,7 @@ fi
 
 shopt -s nullglob
 # Router targets ship a sysupgrade tar instead of a combined disk image.
-if [[ "${TARGET_BIN_DIR:-x86/64}" == "x86/64" ]]; then
+if [[ "$target_bin_dir" == "x86/64" ]]; then
     image_pattern="*combined*.img.gz"
 else
     image_pattern="*sysupgrade.bin"
@@ -42,7 +43,13 @@ fi
 firmware_date="$(TZ=Asia/Shanghai date +%Y.%m.%d-%H%M)"
 # Default build names stay untouched so assets match upstream conventions.
 manifest_name="$(basename "${manifests[0]}")"
-config_name="${manifest_name%.manifest}.config"
+# Multi-device builds ship one manifest per device; the shared expanded
+# config is named after the target instead of one arbitrary device.
+if [[ ${#manifests[@]} -gt 1 ]]; then
+    config_name="zerowrt-${target_bin_dir//\//-}.config"
+else
+    config_name="${manifest_name%.manifest}.config"
+fi
 
 mkdir -p "$output_dir"
 

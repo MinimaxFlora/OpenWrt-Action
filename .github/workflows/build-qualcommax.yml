@@ -1,8 +1,13 @@
 # One manual build publishes firmware, the OTA index, and kmods on a new vermagic.
-name: Build OpenWrt qualcommax_ipq60xx
+name: Build OpenWrt ${{ inputs.arch }}
 
 on:
   workflow_call:
+    inputs:
+      arch:
+        description: qualcommax variant (qualcommax_ipq60xx_6m or qualcommax_ipq60xx)
+        type: string
+        required: true
 
 
 permissions:
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build qualcommax_ipq60xx firmware
+    name: Build ${{ inputs.arch }} firmware
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     steps:
@@ -100,7 +105,7 @@ jobs:
       # build.sh owns clone/feeds/cache/overlay/config/compile/organize
       # so local and CI builds share one logic path.
       - name: Build firmware
-        run: bash build.sh jdcloud_re-ss-01
+        run: bash build.sh ${{ inputs.arch }}
 
       # Shared kmod-snapshot release: the qualcommax_ipq60xx asset prefix
       # keeps this target's archives apart from the x86_64 ones.
@@ -162,7 +167,7 @@ jobs:
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v7
         with:
-          name: zerowrt-qualcommax-ipq60xx-jdcloud_re-ss-01
+          name: zerowrt-${{ inputs.arch }}
           path: upload/
           if-no-files-found: error
           retention-days: 14
@@ -171,7 +176,7 @@ jobs:
         env:
           UPLOAD_DIR: upload
           RELEASE_TITLE: qualcommax_ipq60xx
-          CONFIG_PATH: config/qualcommax_ipq60xx.config
+          CONFIG_PATH: config/${{ inputs.arch }}.config
           FLASHING_NOTE: Flash the squashfs-sysupgrade.bin via LuCI sysupgrade or U-Boot; do not preserve the closed-source configuration.
         run: bash scripts/release-notes.sh release-notes.md
 
@@ -192,5 +197,6 @@ jobs:
       # Shared with the other targets: merges this target into the one OTA index.
       - name: Publish OTA index to api Pages branch
         env:
+          ARCH: ${{ inputs.arch }}
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ota-publish.sh qualcommax_ipq60xx
+        run: bash scripts/ota-publish.sh "$ARCH"

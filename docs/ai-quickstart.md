@@ -1,7 +1,7 @@
 # AI quickstart
 
 > Goal: build `zerowrt/zerowrt` x86_64, mediatek/filogic
-> (Ruijie RG-X60 New), and qualcommax/ipq60xx (JDCloud RE-SS-01) firmware manually on GitHub Actions
+> (Ruijie RG-X60 New), and qualcommax/ipq60xx (five 6 MiB-kernel devices in qualcommax_ipq60xx_6m, the other 19 ipq60xx devices in qualcommax_ipq60xx) firmware manually on GitHub Actions
 > (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4 testing
 > kernel, and publish the `x86_64`, `mediatek_filogic`, and `qualcommax_ipq60xx` releases.
 > Pushing code must never compile firmware.
@@ -38,7 +38,7 @@ entry into the shared OTA index. Details in
 
 | Path | Role |
 | --- | --- |
-| `.github/workflows/build.yml` | Manual entry with device choice (x86_64 default / Ruijie X60 New / JDCloud RE-SS-01). |
+| `.github/workflows/build.yml` | Manual entry with arch choice (x86_64 default / mediatek_filogic / qualcommax_ipq60xx_6m / qualcommax_ipq60xx). |
 | `.github/workflows/build-x86_64.yml` | Reusable x86_64 build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entries. |
 | `.github/workflows/build-mediatek.yml` | Reusable mediatek/filogic build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entry. |
 | `.github/workflows/toolchain-mediatek.yml` | Manual mediatek tools/toolchain prebuild into its own GHCR cache image. |
@@ -47,13 +47,13 @@ entry into the shared OTA index. Details in
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
 | `.github/workflows/cleanup.yml` | Manual retention cleanup; deletes for real unless `dry_run` is on. |
 | `.github/workflows/uboot.yml` | Manual all-model U-Boot (FIP + BL2) build from Yuzhii0718/bl-mt798x-dhcpd master, fixed `uboot` release. |
-| `.github/workflows/toolchain.yml` | Manual entry with device choice for toolchain prebuilds. |
+| `.github/workflows/toolchain.yml` | Manual entry with arch choice for toolchain prebuilds. |
 | `.github/workflows/toolchain-x86_64.yml` | Reusable x86_64 tools/toolchain prebuild into the GHCR cache image. |
 | `.github/workflows/debug.yml` | Manual verbose single-package build for error diagnosis. |
 | `.github/workflows/pages.yml` | Deploy the `api` branch (OTA index) to GitHub Pages. |
 | `config/x86_64.config` | x86_64 diffconfig source. |
 | `config/mediatek_filogic.config` | Mediatek/filogic diffconfig source (Ruijie RG-X60 New). |
-| `config/qualcommax_ipq60xx.config` | Qualcommax/ipq60xx diffconfig source (JDCloud RE-SS-01). |
+| `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config` | Qualcommax/ipq60xx diffconfig sources (6m: five devices; standard: 19 devices; multi-profile). |
 | `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
 | `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
 | `scripts/organize-firmware.sh` | Collect default-named artifacts, regenerate `sha256sums`. |
@@ -88,7 +88,7 @@ entry into the shared OTA index. Details in
 - Never use the upstream openwrt-build-setup action: it hardcodes noble
   (24.04) apt sources that break the `ubuntu-26.04` runner. Dependencies
   live in `scripts/install-dependencies.sh`.
-- The build entry takes one device choice: fixed `kernel-7.4` source
+- The build entry takes one arch choice: fixed `kernel-7.4` source
   branch, fixed per-device release tag and name (`x86_64` /
   `mediatek_filogic`), previous release replaced each build. Kmod
   kmod release is the one shared accumulating `kmod-snapshot` for

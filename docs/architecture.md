@@ -66,9 +66,13 @@ shared kmod-snapshot (accumulating) -> repository_dispatch (sync) -> openwrt_cor
 ### Manual builds only
 
 A full build takes hours, so `build.yml` accepts only `workflow_dispatch`.
-Pushes run the fast QC workflow. The only input is the device choice
-(x86_64 or Ruijie X60 New): the source branch, kernel, and per-device
-release are fixed.
+Pushes run the fast QC workflow. The only input is the arch choice
+(x86_64, mediatek_filogic, or qualcommax_ipq60xx_6m / qualcommax_ipq60xx): the source branch,
+kernel, and per-arch release are fixed. Qualcommax builds five 6 MiB-kernel devices
+(qualcommax_ipq60xx_6m) or the other 19 ipq60xx devices
+(qualcommax_ipq60xx) in one run (multi-profile, per-device rootfs);
+both variants share the release tag, kmod prefix/feed, and OTA
+identity, so the later build replaces the shared release assets.
 
 ### Own dependency script
 

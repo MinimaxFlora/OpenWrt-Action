@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Single build entry shared by local runs and the GitHub workflows.
-# Usage: bash build.sh <x86_64|ruijie_x60_new|jdcloud_re-ss-01> [toolchain]
+# Usage: bash build.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx> [toolchain]
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,7 +8,7 @@ cd "$repo_root"
 
 usage() {
     echo "usage: bash build.sh <target> [toolchain]" >&2
-    echo "targets: x86_64, ruijie_x60_new, jdcloud_re-ss-01" >&2
+    echo "targets: x86_64, mediatek_filogic, qualcommax_ipq60xx_6m, qualcommax_ipq60xx" >&2
     exit 1
 }
 
@@ -27,21 +27,23 @@ x86_64)
     export RELEASE_TAG="x86_64"
     export OTA_DEVICE="x86_64"
     ;;
-ruijie_x60_new)
+mediatek_filogic)
     export CONFIG_FILE="config/mediatek_filogic.config"
-    export TARGET_SYMBOL="CONFIG_TARGET_mediatek_filogic_DEVICE_ruijie_rg-x60-new"
+    export TARGET_SYMBOL="CONFIG_TARGET_mediatek_filogic"
     export TARGET_BIN_DIR="mediatek/filogic"
     export CACHE_IMAGE="ghcr.io/minimaxflora/openwrt-base-cache-mediatek_filogic:latest"
     export RELEASE_TAG="mediatek_filogic"
     export OTA_DEVICE="ruijie_rg-x60-new"
     ;;
-jdcloud_re-ss-01)
-    export CONFIG_FILE="config/qualcommax_ipq60xx.config"
-    export TARGET_SYMBOL="CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01"
+qualcommax_ipq60xx_6m | qualcommax_ipq60xx)
+    export CONFIG_FILE="config/${target}.config"
+    export TARGET_SYMBOL="CONFIG_TARGET_qualcommax_ipq60xx"
     export TARGET_BIN_DIR="qualcommax/ipq60xx"
+    # Both variants share one toolchain cache: same subtarget and
+    # toolchain, only the kernel config differs.
     export CACHE_IMAGE="ghcr.io/minimaxflora/openwrt-base-cache-qualcommax_ipq60xx:latest"
     export RELEASE_TAG="qualcommax_ipq60xx"
-    export OTA_DEVICE="jdcloud_re-ss-01"
+    export OTA_DEVICE=""
     ;;
 *)
     usage
@@ -122,9 +124,17 @@ if [[ "$mode" == "firmware" ]]; then
         } >>"$GITHUB_ENV"
     fi
     mkdir -p "$source_dir/files/etc/ota" "$source_dir/files/etc/apk/keys"
-    printf '{"dist": "ZeroWrt", "device": "%s", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
-        "$OTA_DEVICE" "$ota_version" "$ota_build_date" \
-        >"$source_dir/files/etc/ota/build.json"
+    # A baked device would outrank board.json in the OTA client, which is
+    # wrong for multi-device builds sharing one rootfs overlay.
+    if [[ -n "$OTA_DEVICE" ]]; then
+        printf '{"dist": "ZeroWrt", "device": "%s", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
+            "$OTA_DEVICE" "$ota_version" "$ota_build_date" \
+            >"$source_dir/files/etc/ota/build.json"
+    else
+        printf '{"dist": "ZeroWrt", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
+            "$ota_version" "$ota_build_date" \
+            >"$source_dir/files/etc/ota/build.json"
+    fi
     cp .github/keys/key-build.pem "$source_dir/files/etc/apk/keys/"
     find "$source_dir/files" -type d -exec chmod 755 {} +
     chmod 644 "$source_dir/files/etc/apk/keys/key-build.pem"

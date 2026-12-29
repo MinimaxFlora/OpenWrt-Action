@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  GitHub Actions 上で OpenWrt x86_64 と Ruijie X60 New・JDCloud RE-SS-01 ファームウェアを手動ビルドします。7.4 テストカーネルを使います。
+  GitHub Actions 上で OpenWrt x86_64 と Ruijie X60 New・qualcommax/ipq60xx ファームウェア（6 MiB カーネルパーティションの5台、または残りの ipq60xx 19台）を手動ビルドします。7.4 テストカーネルを使います。
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@
 ## 特長
 
 - 手動ビルドのみ：コードをプッシュしてもファームウェアはコンパイルされず、自動実行されるのは品質チェックのワークフローだけです。
-- `ubuntu-26.04` ランナー上で `zerowrt/zerowrt` の `kernel-7.4` ブランチの x86_64、Ruijie X60 New（mediatek/filogic）または JDCloud RE-SS-01（qualcommax/ipq60xx）ファームウェアを 7.4 テストカーネルでビルドします。ワークフロー開始時にデバイスを選択します。
-- 設定の情報源はデバイスごとの diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`、`config/qualcommax_ipq60xx.config`）で、`CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` を含みます。
+- `ubuntu-26.04` ランナー上で `zerowrt/zerowrt` の `kernel-7.4` ブランチの x86_64、Ruijie X60 New（mediatek/filogic）または qualcommax/ipq60xx ファームウェアを 7.4 テストカーネルでビルドします。ワークフロー開始時にアーキテクチャを選択し、qualcommax_ipq60xx_6m は6 MiB カーネルパーティションの5台（JDCloud RE-CS-02/RE-CS-07/RE-SS-01、Link NN6000 v1/v2）を、qualcommax_ipq60xx は残りの ipq60xx 19台を一度にビルドします。
+- 設定の情報源はデバイスごとの diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`、`config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config`）で、`CONFIG_TESTING_KERNEL=y`、`CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` を含みます。
 - キャッシュは GHCR 上のプリビルド済みツールチェーンイメージのみです。`actions/cache` は使わないため、リポジトリの 10 GB キャッシュ上限に当たりません。復元前にソースの mtime を各ファイルの最終コミット時刻に戻すため、stamp 名はチェックアウト時刻ではなくキャッシュと一致し、ソース更新は触れたファイルだけを無効化します。
 - 各ビルドはデバイスの固定リリース（`x86_64` または `mediatek_filogic`、タグと名前は同じ）を公開して前回分を置き換え、デフォルト名のファームウェアイメージ、マニフェスト、展開済み `.config`、ダウンロード後そのまま検証できる `sha256sums` を含みます。
 - 専用のクリーンアップワークフローが古いリリースと実行履歴を削除し、`x86_64`、`mediatek_filogic`、`qualcommax_ipq60xx`、`uboot`、共有の `kmod-snapshot` リリースは決して削除しません。
@@ -38,11 +38,11 @@
 ## ビルド方法
 
 1. まず Actions タブで **Build toolchain** を一度実行して同じデバイスを選択し、プリビルド済みツールチェーンキャッシュイメージを GHCR に公開します。再実行はツールチェーン、gcc、設定が変わったときだけです。ファームウェアビルドはカーネル vermagic が変わるたびに署名済みカーネルモジュールを公開します。両デバイスとも target プレフィックス付きアーカイブ（`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`）を、共有で蓄積される 1 つの `kmod-snapshot` リリースへ追加します（追加または同名置換のみで、旧カーネルの資産は決して削除しません）。https://kmod.tatalvpai.vip/x86_64/ と https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/ へ同期され、自分のデバイス項目を共有 OTA インデックス https://api.tatalvpai.vip/openwrt-25.12.json へマージします（もう一方のデバイス項目は消えません）。**Debug package** は単一パッケージを詳細ビルドして正確なエラーを表示します。
-2. [Actions タブ](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)を開き、**Build OpenWrt** を選択し、`x86_64` または `Ruijie X60 New` または `JDCloud RE-SS-01` を選びます。
+2. [Actions タブ](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)を開き、**Build OpenWrt** を選択し、`x86_64` または `mediatek_filogic` または `qualcommax_ipq60xx` を選びます。
 3. **Run workflow** をクリックします。
 4. 実行が終わるのを待って、選択したデバイスの成果物またはリリースアセットをダウンロードします。ソースブランチとカーネルは固定です。
 
-ローカルビルド：`bash build.sh x86_64` または `bash build.sh ruijie_x60_new`, or `bash build.sh jdcloud_re-ss-01`（第2引数に `toolchain` を付けるとツールチェーンキャッシュを再構築、`BUILD_SKIP_CACHE=1` で GHCR キャッシュ復元をスキップ）。
+ローカルビルド：`bash build.sh x86_64` または `bash build.sh mediatek_filogic`, or `bash build.sh qualcommax_ipq60xx_6m` / `bash build.sh qualcommax_ipq60xx`（第2引数に `toolchain` を付けるとツールチェーンキャッシュを再構築、`BUILD_SKIP_CACHE=1` で GHCR キャッシュ復元をスキップ）。
 
 ビルドを開始できるのは書き込み権限を持つメンテナだけです。自分でビルドする場合はこのリポジトリをフォークしてください。
 
@@ -96,7 +96,7 @@ UEFI ブートには `combined-efi` イメージ、レガシー BIOS ブート�
 イメージに入れるパッケージは `config/x86_64.config` に `CONFIG_PACKAGE_<名前>=y` を追加してください。すべてのカーネルモジュールと非共有パッケージはすでにインストール可能なパッケージとしてビルドされます。
 
 **ルーターなど他のターゲットもビルドできますか？**
-対応するのは x86_64、Ruijie X60 New、JDCloud RE-SS-01 のみです。他のターゲットには専用の設定、キャッシュイメージ、リリースが必要です。
+対応するのは x86_64、Ruijie X60 New と上記の qualcommax/ipq60xx デバイスのみです。他のターゲットには専用の設定、キャッシュイメージ、リリースが必要です。
 
 ## 謝辞
 

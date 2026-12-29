@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Build OpenWrt x86_64, Ruijie X60 New, and JDCloud RE-SS-01 firmware on GitHub Actions, manually, with the 7.4 testing kernel.
+  Build OpenWrt x86_64, Ruijie X60 New, and qualcommax/ipq60xx firmware (five 6 MiB-kernel devices, or the other 19 ipq60xx devices) on GitHub Actions, manually, with the 7.4 testing kernel.
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@
 ## Highlights
 
 - Manual builds only: pushing code never compiles firmware; only the QC workflow runs automatically.
-- Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64, Ruijie X60 New (mediatek/filogic), or JDCloud RE-SS-01 (qualcommax/ipq60xx) on an `ubuntu-26.04` runner with the 7.4 testing kernel; pick the device when starting the workflow.
-- One diffconfig per device (`config/x86_64.config`, `config/mediatek_filogic.config`, `config/qualcommax_ipq60xx.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
+- Builds the `kernel-7.4` branch of `zerowrt/zerowrt` for x86_64, Ruijie X60 New (mediatek/filogic), or qualcommax/ipq60xx on an `ubuntu-26.04` runner with the 7.4 testing kernel; pick the architecture when starting the workflow, and qualcommax_ipq60xx_6m builds the five 6 MiB-kernel devices (JDCloud RE-CS-02/RE-CS-07/RE-SS-01, Link NN6000 v1/v2) and qualcommax_ipq60xx builds the other 19 ipq60xx devices, each in one run.
+- One diffconfig per device (`config/x86_64.config`, `config/mediatek_filogic.config`, `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config`) is the single source of truth, including `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
 - One cache only: the prebuilt tools/toolchain image on GHCR. No `actions/cache`, so no 10 GB repository cache limit to blow. Source mtimes are restored to each file's last-commit time before the restore, so stamp names match the cache instead of the checkout time and a source update only invalidates the files it touched.
 - Every build publishes its fixed release (`x86_64`, `mediatek_filogic`, or `qualcommax_ipq60xx`, tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
 - A separate cleanup workflow prunes old releases and workflow runs and never deletes the `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, or shared `kmod-snapshot` releases.
@@ -38,17 +38,17 @@
 ## How to build
 
 1. First run **Build toolchain** once and pick the same device (Actions tab) to publish the prebuilt toolchain cache image to GHCR; rerun it only when the toolchain, gcc, or config changes. The firmware build also publishes signed kernel modules whenever the kernel vermagic changes: all devices append their target-prefixed archive (`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`) to the one shared accumulating `kmod-snapshot` release — only adding or same-name replacing, never deleting old kernels' assets — synced to https://kmod.tatalvpai.vip/x86_64/ and https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/; it also merges its device entry into the shared OTA index at https://api.tatalvpai.vip/openwrt-25.12.json without dropping the other devices; **Debug package** verbose-builds one package to surface its exact error.
-2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt** and pick `x86_64` or `Ruijie X60 New` or `JDCloud RE-SS-01`.
+2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt** and pick `x86_64` or `mediatek_filogic` or `qualcommax_ipq60xx_6m` / `qualcommax_ipq60xx`.
 3. Click **Run workflow**.
 4. Wait for the run to finish, then download the artifact or the release assets for the chosen device. The source branch and kernel are fixed.
 
-Local build: `bash build.sh x86_64` or `bash build.sh ruijie_x60_new`, or `bash build.sh jdcloud_re-ss-01` (add `toolchain` as second argument to rebuild the toolchain cache; `BUILD_SKIP_CACHE=1` skips the GHCR cache restore).
+Local build: `bash build.sh x86_64` or `bash build.sh mediatek_filogic`, or `bash build.sh qualcommax_ipq60xx_6m` / `bash build.sh qualcommax_ipq60xx` (add `toolchain` as second argument to rebuild the toolchain cache; `BUILD_SKIP_CACHE=1` skips the GHCR cache restore).
 
 Only maintainers with write access can start a build. Fork the repository to run your own builds.
 
 ## Configuration
 
-Edit `config/x86_64.config`, `config/mediatek_filogic.config`, or `config/qualcommax_ipq60xx.config` to change the firmware. It is a diffconfig: `make defconfig` expands it against the source defaults, so only list what differs. The default config selects the x86_64 generic target, LuCI with Simplified Chinese, and a 944 MB root filesystem partition.
+Edit `config/x86_64.config`, `config/mediatek_filogic.config`, or `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config` to change the firmware. It is a diffconfig: `make defconfig` expands it against the source defaults, so only list what differs. The default config selects the x86_64 generic target, LuCI with Simplified Chinese, and a 944 MB root filesystem partition.
 
 The fixed switches `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y` live in the config file. After `defconfig`, `scripts/prepare-config.sh` asserts `CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y`. See [docs/config.md](docs/config.md).
 
@@ -96,7 +96,7 @@ Remove `CONFIG_TESTING_KERNEL=y` from `config/x86_64.config` in your fork. The x
 Add `CONFIG_PACKAGE_<name>=y` lines to `config/x86_64.config` for packages that belong in the image. All kernel modules and non-shared packages are already built as installable packages.
 
 **Can I build another target, such as a router board?**
-Only x86_64, Ruijie X60 New, and JDCloud RE-SS-01 are supported; other targets would need their own config, cache image, and release.
+Only x86_64, Ruijie X60 New, and the qualcommax/ipq60xx devices above are supported; other targets would need their own config, cache image, and release.
 
 ## Acknowledgements
 

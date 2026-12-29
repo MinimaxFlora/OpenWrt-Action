@@ -1,8 +1,13 @@
 # Prebuilds tools and toolchain into a GHCR cache so builds skip the slowest phase.
-name: Build toolchain qualcommax_ipq60xx
+name: Build toolchain ${{ inputs.arch }}
 
 on:
   workflow_call:
+    inputs:
+      arch:
+        description: qualcommax variant (qualcommax_ipq60xx_6m or qualcommax_ipq60xx)
+        type: string
+        required: true
 
 
 permissions:
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   toolchain:
-    name: Build qualcommax_ipq60xx toolchain
+    name: Build ${{ inputs.arch }} toolchain
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     steps:
@@ -101,4 +106,4 @@ jobs:
       - name: Build toolchain
         env:
           BASE_COMPILATION_MARKER: ${{ github.workspace }}/base_compilation_marker
-        run: bash build.sh jdcloud_re-ss-01 toolchain
+        run: bash build.sh ${{ inputs.arch }} toolchain

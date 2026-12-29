@@ -15,7 +15,7 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   without the maintainer explicitly asking for one. Pushing code must
   not compile firmware; only the QC workflow runs on push.
 - Tools and toolchain are prebuilt by the manual `toolchain.yml`
-  entry workflow (device choice, default x86_64) into the GHCR image
+  entry workflow (arch choice, default x86_64) into the GHCR image
   `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (zstd chunks
   as image layers, adapted from smallprogram/OpenWrtAction); `build.yml`
   and `debug.yml` restore it and fail fast if it is missing. Rerun the
@@ -25,7 +25,11 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   the same device-choice entry, and the
   `openwrt-base-cache-mediatek_filogic` /
   `openwrt-base-cache-qualcommax_ipq60xx` images; each cache must be
-  built before that target's first firmware build.
+  built before that target's first firmware build. The two qualcommax
+  variants (`qualcommax_ipq60xx_6m`, `qualcommax_ipq60xx`) share that
+  one cache image and one concurrency group: same subtarget and
+  toolchain, only the kernel config differs, so either variant's
+  toolchain run refreshes it for both.
 - All builds also publish signed kernel modules per exact kernel
   version (`7.4~<vermagic>-r1` folders) to the one shared fixed
   `kmod-snapshot` release. Asset names carry the target prefix
@@ -81,13 +85,20 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   `scripts/debug-resolve.sh` accepts a bare name (`quickfile`), the
   feed-clone path (`feeds/packages/net/quickfile`), or the make path
   (`package/feeds/packages/quickfile`).
-- The build entry takes one device choice input (`x86_64` default or
-  `Ruijie X60 New` or `JDCloud RE-SS-01`); builds always clone the `kernel-7.4` branch
+- The build entry takes one arch choice input (`x86_64` default or
+  `mediatek_filogic` or `qualcommax_ipq60xx_6m` / `qualcommax_ipq60xx`); qualcommax_ipq60xx_6m builds the five 6 MiB-kernel devices in one
+  run (JDCloud RE-CS-02/RE-CS-07/RE-SS-01, Link NN6000 v1/v2) and
+  qualcommax_ipq60xx builds the other 19 ipq60xx devices, both
+  multi-profile with per-device rootfs; the other arches keep their
+  single device. The two qualcommax variants share the release tag,
+  kmod prefix/feed, and OTA target identity, so a later variant build
+  replaces the shared release assets while the OTA merge keeps both
+  variants' disjoint device entries. Builds always clone the `kernel-7.4` branch
   of zerowrt/zerowrt and always publish their fixed release (tag and
   name: `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`),
   replacing the previous one.
   `config/x86_64.config`, `config/mediatek_filogic.config`, and
-  `config/qualcommax_ipq60xx.config` are the
+  `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config` are the
   diffconfig sources, including `CONFIG_TESTING_KERNEL=y`,
   `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`. All targets
   publish the kmod feed and the OTA index (one shared accumulating

@@ -101,4 +101,4 @@ jobs:
       - name: Build toolchain
         env:
           BASE_COMPILATION_MARKER: ${{ github.workspace }}/base_compilation_marker
-        run: bash build.sh ruijie_x60_new toolchain
+        run: bash build.sh mediatek_filogic toolchain

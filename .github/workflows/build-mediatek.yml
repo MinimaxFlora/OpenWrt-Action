@@ -100,7 +100,7 @@ jobs:
       # build.sh owns clone/feeds/cache/overlay/config/compile/organize
       # so local and CI builds share one logic path.
       - name: Build firmware
-        run: bash build.sh ruijie_x60_new
+        run: bash build.sh mediatek_filogic
 
       # Shared kmod-snapshot release: the mediatek_filogic asset prefix
       # keeps this target's archives apart from the x86_64 ones.
@@ -162,7 +162,7 @@ jobs:
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v7
         with:
-          name: zerowrt-mediatek-filogic-ruijie_rg-x60-new
+          name: zerowrt-mediatek-filogic
           path: upload/
           if-no-files-found: error
           retention-days: 14

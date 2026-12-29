@@ -1,17 +1,18 @@
-# Unified manual entry; device logic stays in the reusable workflows.
+# Unified manual entry; architecture logic stays in the reusable workflows.
 name: Build toolchain
 
 on:
   workflow_dispatch:
     inputs:
-      device:
-        description: Device toolchain to build
+      arch:
+        description: Architecture toolchain to build
         type: choice
         default: x86_64
         options:
           - x86_64
-          - Ruijie X60 New
-          - JDCloud RE-SS-01
+          - mediatek_filogic
+          - qualcommax_ipq60xx_6m
+          - qualcommax_ipq60xx
 
 permissions:
   contents: read
@@ -20,18 +21,28 @@ permissions:
 jobs:
   x86_64:
     name: x86_64
-    if: inputs.device == 'x86_64'
+    if: inputs.arch == 'x86_64'
     uses: ./.github/workflows/toolchain-x86_64.yml
     secrets: inherit
 
-  ruijie-x60-new:
-    name: Ruijie X60 New
-    if: inputs.device == 'Ruijie X60 New'
+  mediatek_filogic:
+    name: mediatek_filogic
+    if: inputs.arch == 'mediatek_filogic'
     uses: ./.github/workflows/toolchain-mediatek.yml
     secrets: inherit
 
-  jdcloud-re-ss-01:
-    name: JDCloud RE-SS-01
-    if: inputs.device == 'JDCloud RE-SS-01'
+  qualcommax_ipq60xx_6m:
+    name: qualcommax_ipq60xx_6m
+    if: inputs.arch == 'qualcommax_ipq60xx_6m'
     uses: ./.github/workflows/toolchain-qualcommax.yml
+    with:
+      arch: qualcommax_ipq60xx_6m
+    secrets: inherit
+
+  qualcommax_ipq60xx:
+    name: qualcommax_ipq60xx
+    if: inputs.arch == 'qualcommax_ipq60xx'
+    uses: ./.github/workflows/toolchain-qualcommax.yml
+    with:
+      arch: qualcommax_ipq60xx
     secrets: inherit

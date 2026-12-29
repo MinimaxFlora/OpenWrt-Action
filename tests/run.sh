@@ -218,11 +218,11 @@ check "config includes sched-bpf" contains config/x86_64.config "CONFIG_PACKAGE_
 check "config includes coreutils" contains config/x86_64.config "CONFIG_PACKAGE_coreutils=y"
 check "config coreutils section is one line" contains config/x86_64.config "### GNU Core Utilities ###"
 check "config BPF section is one line" contains config/x86_64.config "### BPF ###"
-check "build entry offers device choice" contains .github/workflows/build.yml "Ruijie X60 New"
+check "build entry offers arch choice" contains .github/workflows/build.yml "qualcommax_ipq60xx_6m"
 check "build entry defaults to x86_64" contains .github/workflows/build.yml "default: x86_64"
-check "toolchain entry offers device choice" contains .github/workflows/toolchain.yml "Ruijie X60 New"
+check "toolchain entry offers arch choice" contains .github/workflows/toolchain.yml "mediatek_filogic"
 check "build workflow calls build.sh x86_64" contains .github/workflows/build-x86_64.yml "bash build.sh x86_64"
-check "mediatek workflow calls build.sh ruijie" contains .github/workflows/build-mediatek.yml "bash build.sh ruijie_x60_new"
+check "mediatek workflow calls build.sh arch" contains .github/workflows/build-mediatek.yml "bash build.sh mediatek_filogic"
 build_dispatch_x86() {
     # Capture first: grep -q closing the pipe early would SIGPIPE build.sh.
     local output
@@ -231,24 +231,27 @@ build_dispatch_x86() {
         grep -qx "RELEASE_TAG=x86_64" <<<"$output"
 }
 check "build.sh dispatch x86_64 env" build_dispatch_x86
-build_dispatch_ruijie() {
+build_dispatch_mediatek() {
     local output
-    output="$(BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new)" || return 1
+    output="$(BUILD_DRY_RUN=1 bash build.sh mediatek_filogic)" || return 1
     grep -qx "CONFIG_FILE=config/mediatek_filogic.config" <<<"$output" &&
         grep -qx "TARGET_BIN_DIR=mediatek/filogic" <<<"$output" &&
-        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh ruijie_x60_new toolchain)"
+        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh mediatek_filogic toolchain)"
 }
-check "build.sh dispatch ruijie env" build_dispatch_ruijie
-build_dispatch_jdcloud() {
+check "build.sh dispatch mediatek env" build_dispatch_mediatek
+build_dispatch_qualcommax() {
     local output
-    output="$(BUILD_DRY_RUN=1 bash build.sh jdcloud_re-ss-01)" || return 1
-    grep -qx "CONFIG_FILE=config/qualcommax_ipq60xx.config" <<<"$output" &&
+    output="$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx_6m)" || return 1
+    grep -qx "CONFIG_FILE=config/qualcommax_ipq60xx_6m.config" <<<"$output" &&
         grep -qx "TARGET_BIN_DIR=qualcommax/ipq60xx" <<<"$output" &&
         grep -qx "RELEASE_TAG=qualcommax_ipq60xx" <<<"$output" &&
-        grep -qx "OTA_DEVICE=jdcloud_re-ss-01" <<<"$output" &&
-        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh jdcloud_re-ss-01 toolchain)"
+        grep -qx "OTA_DEVICE=" <<<"$output" &&
+        grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/openwrt-base-cache-qualcommax_ipq60xx:latest" <<<"$output" &&
+        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx_6m toolchain)" &&
+        grep -qx "CONFIG_FILE=config/qualcommax_ipq60xx.config" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)" &&
+        grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/openwrt-base-cache-qualcommax_ipq60xx:latest" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)"
 }
-check "build.sh dispatch jdcloud env" build_dispatch_jdcloud
+check "build.sh dispatch qualcommax env" build_dispatch_qualcommax
 build_dispatch_invalid() {
     ! BUILD_DRY_RUN=1 bash build.sh bogus 2>/dev/null
 }
@@ -294,20 +297,29 @@ check "x86 build publishes OTA via shared script" contains .github/workflows/bui
 check "mediatek toolchain uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
 check "cleanup never prunes mediatek release" contains scripts/cleanup.sh '"mediatek_filogic"'
 
-# Qualcommax (JDCloud RE-SS-01) pipeline mirrors mediatek, kmod/OTA included.
+# Qualcommax multi-device pipeline mirrors mediatek, kmod/OTA included.
 qualcommax_config_no_duplicates() {
     local dupes
     dupes="$(grep -E '^(# )?CONFIG_[A-Za-z0-9_-]+(=| is not set)' \
-        config/qualcommax_ipq60xx.config |
+        config/qualcommax_ipq60xx_6m.config |
         sed -E 's/^# //; s/(=.*| is not set)$//' | sort | uniq -d)"
     [[ -z "$dupes" ]]
 }
 check "qualcommax config has no duplicate symbols" qualcommax_config_no_duplicates
-check "qualcommax config selects jdcloud device" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y"
-check "qualcommax config enables testing kernel" contains config/qualcommax_ipq60xx.config "CONFIG_TESTING_KERNEL=y"
-check "qualcommax config enables all kmods" contains config/qualcommax_ipq60xx.config "CONFIG_ALL_KMODS=y"
-check "qualcommax config includes homeproxy" contains config/qualcommax_ipq60xx.config "CONFIG_PACKAGE_luci-app-homeproxy=y"
-check "qualcommax config includes kmod-tun" contains config/qualcommax_ipq60xx.config "CONFIG_PACKAGE_kmod-tun=y"
+check "qualcommax config is multi profile" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_MULTI_PROFILE=y"
+check "qualcommax config per device rootfs" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_PER_DEVICE_ROOTFS=y"
+check "qualcommax config selects re-cs-02" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-02=y"
+check "qualcommax config selects re-cs-07" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-07=y"
+check "qualcommax config selects re-ss-01" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y"
+check "qualcommax config selects nn6000 v1" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v1=y"
+check "qualcommax config selects nn6000 v2" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y"
+check "qualcommax config stackprotector regular" contains config/qualcommax_ipq60xx_6m.config "CONFIG_KERNEL_CC_STACKPROTECTOR_REGULAR=y"
+check "qualcommax config rust toolchain opts" contains config/qualcommax_ipq60xx_6m.config "CONFIG_RUST_TOOLCHAINOPTS=y"
+check "qualcommax config kernel rust off" contains config/qualcommax_ipq60xx_6m.config "# CONFIG_KERNEL_RUST is not set"
+check "qualcommax config enables testing kernel" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TESTING_KERNEL=y"
+check "qualcommax config enables all kmods" contains config/qualcommax_ipq60xx_6m.config "CONFIG_ALL_KMODS=y"
+check "qualcommax config includes homeproxy" contains config/qualcommax_ipq60xx_6m.config "CONFIG_PACKAGE_luci-app-homeproxy=y"
+check "qualcommax config includes kmod-tun" contains config/qualcommax_ipq60xx_6m.config "CONFIG_PACKAGE_kmod-tun=y"
 check "qualcommax build is manual only" not_contains .github/workflows/build-qualcommax.yml "push:"
 check "qualcommax build uses its own cache image" contains build.sh "openwrt-base-cache-qualcommax_ipq60xx"
 check "qualcommax build publishes its own tag" contains .github/workflows/build-qualcommax.yml "tag_name: qualcommax_ipq60xx"
@@ -315,8 +327,33 @@ check "qualcommax build collects kmods with its target prefix" contains .github/
 check "qualcommax workflow never deletes the kmod release" not_contains .github/workflows/build-qualcommax.yml "gh release delete \"\$KMOD_TAG\""
 check "qualcommax build signs kmod with secret" contains .github/workflows/build-qualcommax.yml "secrets.APK_PRIVATE_KEY"
 check "qualcommax build dispatches sync to openwrt_core" contains .github/workflows/build-qualcommax.yml "repository: MinimaxFlora/openwrt_core"
-check "qualcommax build publishes OTA via shared script" contains .github/workflows/build-qualcommax.yml "ota-publish.sh qualcommax_ipq60xx"
-check "qualcommax toolchain calls build.sh" contains .github/workflows/toolchain-qualcommax.yml "bash build.sh jdcloud_re-ss-01 toolchain"
+check "qualcommax build publishes OTA via shared script" contains .github/workflows/build-qualcommax.yml "ota-publish.sh \"\$ARCH\""
+check "qualcommax toolchain calls build.sh" contains .github/workflows/toolchain-qualcommax.yml "bash build.sh \${{ inputs.arch }} toolchain"
+check "build entry offers standard qualcommax" contains .github/workflows/build.yml "arch: qualcommax_ipq60xx"
+check "toolchain entry offers standard qualcommax" contains .github/workflows/toolchain.yml "arch: qualcommax_ipq60xx"
+check "standard qualcommax config stackprotector strong" contains config/qualcommax_ipq60xx.config "CONFIG_KERNEL_CC_STACKPROTECTOR_STRONG=y"
+check "standard qualcommax config no regular stackprotector" not_contains config/qualcommax_ipq60xx.config "STACKPROTECTOR_REGULAR"
+check "standard qualcommax config selects 8devices_mango-dvk" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_8devices_mango-dvk=y"
+check "standard qualcommax config selects alfa-network_ap120c-ax" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_alfa-network_ap120c-ax=y"
+check "standard qualcommax config selects cambiumnetworks_xe3-4" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_cambiumnetworks_xe3-4=y"
+check "standard qualcommax config selects glinet_gl-ax1800" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_glinet_gl-ax1800=y"
+check "standard qualcommax config selects glinet_gl-axt1800" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_glinet_gl-axt1800=y"
+check "standard qualcommax config selects linksys_mr7350" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_linksys_mr7350=y"
+check "standard qualcommax config selects linksys_mr7500" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_linksys_mr7500=y"
+check "standard qualcommax config selects netgear_rbr350" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_netgear_rbr350=y"
+check "standard qualcommax config selects netgear_rbs350" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_netgear_rbs350=y"
+check "standard qualcommax config selects netgear_wax214" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_netgear_wax214=y"
+check "standard qualcommax config selects netgear_wax610" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_netgear_wax610=y"
+check "standard qualcommax config selects netgear_wax610y" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_netgear_wax610y=y"
+check "standard qualcommax config selects qihoo_360v6" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_qihoo_360v6=y"
+check "standard qualcommax config selects tplink_eap610-outdoor" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap610-outdoor=y"
+check "standard qualcommax config selects tplink_eap620-hd-v2" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap620-hd-v2=y"
+check "standard qualcommax config selects tplink_eap620-hd-v3" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap620-hd-v3=y"
+check "standard qualcommax config selects tplink_eap623-outdoor-hd-v1" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap623-outdoor-hd-v1=y"
+check "standard qualcommax config selects tplink_eap625-outdoor-hd-v1" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap625-outdoor-hd-v1=y"
+check "standard qualcommax config selects yuncore_fap650" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_yuncore_fap650=y"
+check "standard qualcommax config excludes 6m devices" not_contains config/qualcommax_ipq60xx.config "DEVICE_jdcloud_"
+check "standard qualcommax config excludes link 6m devices" not_contains config/qualcommax_ipq60xx.config "DEVICE_link_nn6000"
 check "cleanup never prunes qualcommax release" contains scripts/cleanup.sh '"qualcommax_ipq60xx"'
 check "99-custom maps qualcommax kmod feed" contains files/etc/uci-defaults/99-custom.sh "qualcommax/ipq60xx) kmod_target=qualcommax_ipq60xx"
 
@@ -670,18 +707,30 @@ ota_index_fixture() {
         >"$tmp_dir/ota-remerged.json" || return 1
     local qualcommax_upload="$tmp_dir/ota-qualcommax-upload"
     mkdir -p "$qualcommax_upload"
-    echo sysupgrade >"$qualcommax_upload/zerowrt-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin"
+    for device in jdcloud_re-cs-02 jdcloud_re-cs-07 jdcloud_re-ss-01 link_nn6000-v1 link_nn6000-v2; do
+        echo sysupgrade >"$qualcommax_upload/zerowrt-qualcommax-ipq60xx-$device-squashfs-sysupgrade.bin"
+    done
     python3 scripts/ota-index.py "$qualcommax_upload" \
         "https://example.test/releases/download/qualcommax_ipq60xx" 25.12.7 1700000300 \
-        --target qualcommax_ipq60xx --merge "$tmp_dir/ota-remerged.json" \
+        --target qualcommax_ipq60xx_6m --merge "$tmp_dir/ota-remerged.json" \
         >"$tmp_dir/ota-qualcommax.json" || return 1
+    local standard_upload="$tmp_dir/ota-standard-upload"
+    mkdir -p "$standard_upload"
+    for device in 8devices_mango-dvk alfa-network_ap120c-ax cambiumnetworks_xe3-4 glinet_gl-ax1800 glinet_gl-axt1800 linksys_mr7350 linksys_mr7500 netgear_rbr350 netgear_rbs350 netgear_wax214 netgear_wax610 netgear_wax610y qihoo_360v6 tplink_eap610-outdoor tplink_eap620-hd-v2 tplink_eap620-hd-v3 tplink_eap623-outdoor-hd-v1 tplink_eap625-outdoor-hd-v1 yuncore_fap650; do
+        echo sysupgrade >"$standard_upload/zerowrt-qualcommax-ipq60xx-$device-squashfs-sysupgrade.bin"
+    done
+    python3 scripts/ota-index.py "$standard_upload" \
+        "https://example.test/releases/download/qualcommax_ipq60xx" 25.12.7 1700000400 \
+        --target qualcommax_ipq60xx --merge "$tmp_dir/ota-qualcommax.json" \
+        >"$tmp_dir/ota-standard.json" || return 1
     python3 - "$tmp_dir/ota-x86.json" "$tmp_dir/ota-merged.json" \
-        "$tmp_dir/ota-remerged.json" "$tmp_dir/ota-qualcommax.json" <<'PYEOF'
+        "$tmp_dir/ota-remerged.json" "$tmp_dir/ota-qualcommax.json" \
+        "$tmp_dir/ota-standard.json" <<'PYEOF'
 import hashlib
 import json
 import sys
 
-x86, merged, remerged, qualcommax = (json.load(open(path)) for path in sys.argv[1:5])
+x86, merged, remerged, qualcommax, standard = (json.load(open(path)) for path in sys.argv[1:6])
 assert set(x86["devices"]) == {"x86_64+bios", "x86_64+efi"}
 bios = x86["devices"]["x86_64+bios"]
 assert bios["target"] == "x86/64" and bios["label"] == "x86-64 (BIOS)"
@@ -700,12 +749,17 @@ assert set(remerged["devices"]) == set(merged["devices"])
 assert remerged["devices"]["ruijie_rg-x60-new"] == ruijie
 assert remerged["devices"]["x86_64+bios"]["version"] == "25.12.8"
 assert remerged["devices"]["x86_64+bios"]["sha256"] != bios["sha256"]
-assert set(qualcommax["devices"]) == set(merged["devices"]) | {"jdcloud_re-ss-01"}
+assert set(qualcommax["devices"]) == set(merged["devices"]) | {"jdcloud_re-cs-02", "jdcloud_re-cs-07", "jdcloud_re-ss-01", "link_nn6000-v1", "link_nn6000-v2"}
 jdcloud = qualcommax["devices"]["jdcloud_re-ss-01"]
 assert jdcloud["target"] == "qualcommax/ipq60xx"
 assert jdcloud["label"] == "JDCloud RE-SS-01"
 assert jdcloud["url"].endswith("/qualcommax_ipq60xx/" + jdcloud["file"])
 assert qualcommax["devices"]["ruijie_rg-x60-new"] == ruijie
+standard_devices = {'linksys_mr7500', 'netgear_wax610', 'tplink_eap620-hd-v2', 'netgear_rbs350', 'netgear_wax610y', 'tplink_eap610-outdoor', 'tplink_eap623-outdoor-hd-v1', 'netgear_rbr350', 'glinet_gl-ax1800', 'glinet_gl-axt1800', 'linksys_mr7350', 'cambiumnetworks_xe3-4', 'alfa-network_ap120c-ax', 'tplink_eap620-hd-v3', '8devices_mango-dvk', 'netgear_wax214', 'tplink_eap625-outdoor-hd-v1', 'qihoo_360v6', 'yuncore_fap650'}
+assert set(standard["devices"]) == set(qualcommax["devices"]) | standard_devices
+assert standard["devices"]["jdcloud_re-ss-01"] == jdcloud  # 6m entries kept
+assert standard["devices"]["glinet_gl-ax1800"]["label"] == "GL.iNet GL-AX1800"
+assert standard["devices"]["glinet_gl-ax1800"]["url"].endswith("/qualcommax_ipq60xx/" + standard["devices"]["glinet_gl-ax1800"]["file"])
 PYEOF
 }
 check "ota-index mediatek entry merges without dropping x86 entries" ota_index_fixture

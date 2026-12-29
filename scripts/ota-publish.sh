@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Publish one target's OTA entry to the shared api Pages branch.
-# Usage: ota-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx>
-# The target name doubles as its fixed release tag. OTA_VERSION and
+# Usage: ota-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx>
+# The target name doubles as its fixed release tag, except the two
+# qualcommax variants share the qualcommax_ipq60xx release tag. OTA_VERSION and
 # OTA_BUILD_DATE come from build.sh; GH_TOKEN and GITHUB_REPOSITORY from
 # the workflow. OTA_REMOTE_URL/OTA_SITE_DIR/UPLOAD_DIR exist for tests.
 set -euo pipefail
 
-target="${1:?usage: ota-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx>}"
+target="${1:?usage: ota-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx>}"
 case "$target" in
-x86_64 | mediatek_filogic | qualcommax_ipq60xx) ;;
+x86_64 | mediatek_filogic) release_tag="$target" ;;
+qualcommax_ipq60xx_6m | qualcommax_ipq60xx) release_tag="qualcommax_ipq60xx" ;;
 *)
     echo "error: unknown OTA target: $target" >&2
     exit 1
@@ -25,7 +27,7 @@ else
     : "${GH_TOKEN:?GH_TOKEN is required}"
     remote_url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 fi
-release_base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${target}"
+release_base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
