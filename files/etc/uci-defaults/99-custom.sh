@@ -78,6 +78,12 @@ if [ "$(uci -q get luci.diag.ping)" != "www.qq.com" ]; then
     uci commit luci
 fi
 
+# uhttpd 60s default kills slow LuCI package installs; match nginx 300s.
+if [ -f /etc/config/uhttpd ]; then
+    uci set uhttpd.main.script_timeout='300'
+    uci commit uhttpd
+fi
+
 # nginx (x86 only; mediatek/qualcommax serve LuCI via uhttpd)
 if [ -f /etc/config/nginx ]; then
     uci set nginx.global.uci_enable='true'
