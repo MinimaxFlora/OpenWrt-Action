@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "generated": 1798443397,
+  "generated": 1798611597,
   "dist": "ZeroWrt",
   "series": "25.12",
   "version": "25.12.7",
@@ -43,6 +43,71 @@
       "label": "x86-64 (UEFI)",
       "variant": "efi",
       "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for x86-64 (UEFI)."
+    },
+    "jdcloud_re-cs-02": {
+      "version": "25.12.7",
+      "build_date": 1798605042,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/qualcommax_ipq60xx/zerowrt-qualcommax-ipq60xx-jdcloud_re-cs-02-squashfs-sysupgrade.bin",
+      "sha256": "4c0a2b0d4954e58682f6ed628c64549f637720f8de989af720bdc12dddeaa204",
+      "size": 49008914,
+      "file": "zerowrt-qualcommax-ipq60xx-jdcloud_re-cs-02-squashfs-sysupgrade.bin",
+      "target": "qualcommax/ipq60xx",
+      "device": "jdcloud_re-cs-02",
+      "label": "JDCloud RE-CS-02",
+      "variant": "sysupgrade",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for JDCloud RE-CS-02."
+    },
+    "jdcloud_re-cs-07": {
+      "version": "25.12.7",
+      "build_date": 1798605042,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/qualcommax_ipq60xx/zerowrt-qualcommax-ipq60xx-jdcloud_re-cs-07-squashfs-sysupgrade.bin",
+      "sha256": "57fd3ed752e07e54ba6304b44b761282b78951be3dd5b5a2c7adb43c90e694f4",
+      "size": 45271314,
+      "file": "zerowrt-qualcommax-ipq60xx-jdcloud_re-cs-07-squashfs-sysupgrade.bin",
+      "target": "qualcommax/ipq60xx",
+      "device": "jdcloud_re-cs-07",
+      "label": "JDCloud RE-CS-07",
+      "variant": "sysupgrade",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for JDCloud RE-CS-07."
+    },
+    "jdcloud_re-ss-01": {
+      "version": "25.12.7",
+      "build_date": 1798605042,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/qualcommax_ipq60xx/zerowrt-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin",
+      "sha256": "bb77208a9e36d512ca902362b5c09367c5333f8223c699d5e6d0d8afbcf23a17",
+      "size": 47134994,
+      "file": "zerowrt-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin",
+      "target": "qualcommax/ipq60xx",
+      "device": "jdcloud_re-ss-01",
+      "label": "JDCloud RE-SS-01",
+      "variant": "sysupgrade",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for JDCloud RE-SS-01."
+    },
+    "link_nn6000-v1": {
+      "version": "25.12.7",
+      "build_date": 1798605042,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/qualcommax_ipq60xx/zerowrt-qualcommax-ipq60xx-link_nn6000-v1-squashfs-sysupgrade.bin",
+      "sha256": "7c85625f06450a0ee89351ce7fb2bdbe6bcb540380afeb6edaa612876f3fe0f5",
+      "size": 47165710,
+      "file": "zerowrt-qualcommax-ipq60xx-link_nn6000-v1-squashfs-sysupgrade.bin",
+      "target": "qualcommax/ipq60xx",
+      "device": "link_nn6000-v1",
+      "label": "Link NN6000 v1",
+      "variant": "sysupgrade",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for Link NN6000 v1."
+    },
+    "link_nn6000-v2": {
+      "version": "25.12.7",
+      "build_date": 1798605042,
+      "url": "https://github.com/MinimaxFlora/OpenWrt-Action/releases/download/qualcommax_ipq60xx/zerowrt-qualcommax-ipq60xx-link_nn6000-v2-squashfs-sysupgrade.bin",
+      "sha256": "0d86ba56269696f00674ff623cd9a3c69a734bffa40d4d0a7fa5e1a6affe0aad",
+      "size": 47165710,
+      "file": "zerowrt-qualcommax-ipq60xx-link_nn6000-v2-squashfs-sysupgrade.bin",
+      "target": "qualcommax/ipq60xx",
+      "device": "link_nn6000-v2",
+      "label": "Link NN6000 v2",
+      "variant": "sysupgrade",
+      "changelog": "## ZeroWrt v25.12.7\n\nOpenWrt 25.12.7 firmware for Link NN6000 v2."
     }
   }
 }
