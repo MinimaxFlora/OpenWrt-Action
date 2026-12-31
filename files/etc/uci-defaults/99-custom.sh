@@ -31,23 +31,27 @@ esac
 uci commit firewall
 
 # argon light mode
-uci set argon.@global[0].mode='light'
-uci commit argon
+if [ -f /etc/config/argon ]; then
+    uci set argon.@global[0].mode='light'
+    uci commit argon
+fi
 
 # nikki routing
-uci set nikki.mixin.geoip_format='dat'
-uci set nikki.mixin.geodata_loader='standard'
-uci set nikki.mixin.geosite_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat'
-uci set nikki.mixin.geoip_dat_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat'
-uci set nikki.mixin.geox_auto_update='1'
-uci set nikki.mixin.geox_update_interval='24'
-uci set nikki.mixin.api_secret='1234567890'
-uci set nikki.@authentication[0].username='zerowrt'
-uci set nikki.@authentication[0].password='1234567890'
-uci set nikki.mixin.tun_device='zerowrt'
+if [ -f /etc/config/nikki ]; then
+    uci set nikki.mixin.geoip_format='dat'
+    uci set nikki.mixin.geodata_loader='standard'
+    uci set nikki.mixin.geosite_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat'
+    uci set nikki.mixin.geoip_dat_url='https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat'
+    uci set nikki.mixin.geox_auto_update='1'
+    uci set nikki.mixin.geox_update_interval='24'
+    uci set nikki.mixin.api_secret='1234567890'
+    uci set nikki.@authentication[0].username='zerowrt'
+    uci set nikki.@authentication[0].password='1234567890'
+    uci set nikki.mixin.tun_device='zerowrt'
 # Drop nikki's init flag so its defaults script cannot randomize the secrets above.
-uci -q del nikki.config.init
-uci commit nikki
+    uci -q del nikki.config.init
+    uci commit nikki
+fi
 
 # timezone
 uci set system.@system[0].timezone='CST-8'
@@ -71,7 +75,7 @@ if [ -f /etc/config/dockerd ] && ! grep -q daocloud.io /etc/config/dockerd; then
 fi
 
 # diagnostics
-if [ "$(uci -q get luci.diag.ping)" != "www.qq.com" ]; then
+if [ -f /etc/config/luci ] && [ "$(uci -q get luci.diag.ping)" != "www.qq.com" ]; then
     uci set luci.diag.dns='www.qq.com'
     uci set luci.diag.ping='www.qq.com'
     uci set luci.diag.route='www.qq.com'
@@ -101,9 +105,11 @@ if [ -f /etc/config/nginx ]; then
 fi
 
 # Both targets share one OTA index; never clobber a user-configured api_url.
-[ -n "$(uci -q get ota.config.api_url)" ] ||
-    uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
-uci -q commit ota
+if [ -f /etc/config/ota ]; then
+    [ -n "$(uci -q get ota.config.api_url)" ] ||
+        uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
+    uci -q commit ota
+fi
 
 # OpenSSH refuses root password login by default, unlike dropbear.
 if [ -f /etc/ssh/sshd_config ] && ! grep -q '^PermitRootLogin' /etc/ssh/sshd_config; then
