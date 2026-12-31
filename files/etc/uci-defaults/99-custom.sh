@@ -105,4 +105,9 @@ fi
     uci -q set ota.config.api_url='https://api.tatalvpai.vip/openwrt-25.12.json'
 uci -q commit ota
 
+# OpenSSH refuses root password login by default, unlike dropbear.
+if [ -f /etc/ssh/sshd_config ] && ! grep -q '^PermitRootLogin' /etc/ssh/sshd_config; then
+    echo 'PermitRootLogin yes' >>/etc/ssh/sshd_config
+fi
+
 exit 0
