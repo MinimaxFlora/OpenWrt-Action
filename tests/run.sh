@@ -376,6 +376,9 @@ for readme in "${readmes[@]}"; do
     for language in "${languages[@]}"; do
         check "$readme language line includes $language" contains "$readme" "$language"
     done
+    for alert in CAUTION WARNING IMPORTANT; do
+        check "$readme has $alert alert" contains "$readme" "[!$alert]"
+    done
 done
 check "banner image exists and is non-empty" test -s assets/banner.jpg
 
