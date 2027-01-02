@@ -39,20 +39,11 @@ jobs:
       - name: Check out this repository
         uses: actions/checkout@v7
 
-      # Adapted from sbwml/actions install-llvm (MIT, Copyright (c) 2024 Bard); debug skips free-disk, one package needs no merged volume.
-      - name: Install LLVM
-        run: |
-          set -euo pipefail
-          export PATH="/opt/clang/bin:$PATH"
-          echo "/opt/clang/bin" >> "$GITHUB_PATH"
-          sudo mkdir -p /opt/clang
-          wget -q https://github.com/sbwml/openwrt-llvm-toolchain/releases/download/23.0.1/clang-23.0.1-x86_64-unknown-linux-gnu.tar.xz
-          sudo tar --strip-components=1 -C /opt/clang -xf clang-*-x86_64-unknown-linux-gnu.tar.xz
-          rm -rf clang-*-x86_64-unknown-linux-gnu.tar.xz
-          clang --version
-
       - name: Install build dependencies
-        run: bash scripts/install-dependencies.sh
+        uses: MinimaxFlora/actions@openwrt-build-setup
+
+      - name: Install LLVM
+        uses: MinimaxFlora/actions@install-llvm
 
       # Blobless single-branch: restore-mtime needs history, not historical blobs.
       - name: Clone OpenWrt source

@@ -109,13 +109,12 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   kmod feed URL (`x86/64` → `x86_64`, `mediatek/filogic` →
   `mediatek_filogic`, `qualcommax/ipq60xx` →
   `qualcommax_ipq60xx`) on all targets.
-- The inlined free-disk step in the reusable build workflows runs before
-  `actions/checkout` and before the inlined LLVM install step: it mounts
-  the merged volume on the workspace and clears `/opt`, and repository
-  files do not exist on the runner yet, so it cannot move into `scripts/`.
-  The upstream openwrt-build-setup action hardcodes noble apt sources that
-  break the ubuntu-26.04 runner; dependencies live in
-  `scripts/install-dependencies.sh`.
+- Reusable build/toolchain workflows run, in order,
+  `MinimaxFlora/actions@free-disk` (before checkout: it mounts the merged
+  volume on the workspace and clears `/opt`), checkout,
+  `MinimaxFlora/actions@openwrt-build-setup` (ubuntu-26.04 dependencies),
+  then `MinimaxFlora/actions@install-llvm` (clang 23.0.1 from
+  MinimaxFlora/openwrt-llvm-toolchain into `/opt/clang`).
 - Third-party packages (Nikki) stay out of the zerowrt feeds;
   all build workflows clone it into `openwrt/package/nikki`
   via `scripts/clone-extra-packages.sh` after feeds install.

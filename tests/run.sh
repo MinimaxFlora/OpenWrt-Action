@@ -176,10 +176,11 @@ check "release action is v3" contains .github/workflows/build-x86_64.yml "softpr
 check "no sbwml actions reference remains" not_contains .github/workflows/build-x86_64.yml "sbwml/actions""@"
 check "free-disk step runs before checkout" line_before .github/workflows/build-x86_64.yml "name: Free disk space" "actions/checkout@v7"
 check "LLVM install runs after checkout" line_before .github/workflows/build-x86_64.yml "actions/checkout@v7" "name: Install LLVM"
-check "free-disk creates 8 GB swap" contains .github/workflows/build-x86_64.yml "dd if=/dev/zero of=/mnt/swapfile bs=1G count=8"
-check "free-disk builds the LVM volume" contains .github/workflows/build-x86_64.yml "lvcreate -n runner -l 100%FREE github"
-check "LLVM tarball is clang 23.0.1" contains .github/workflows/build-x86_64.yml "sbwml/openwrt-llvm-toolchain/releases/download/23.0.1/clang-23.0.1-x86_64-unknown-linux-gnu.tar.xz"
-check "build never uses the noble-based setup action" not_contains .github/workflows/build-x86_64.yml "openwrt-build-setup"
+check "free-disk uses own actions branch" contains .github/workflows/build-x86_64.yml "MinimaxFlora/actions@free-disk"
+check "free-disk swap is 8 GB" contains .github/workflows/build-x86_64.yml 'swap-size-gb: "8"'
+check "dependencies use own actions branch" contains .github/workflows/build-x86_64.yml "MinimaxFlora/actions@openwrt-build-setup"
+check "LLVM uses own actions branch" contains .github/workflows/build-x86_64.yml "MinimaxFlora/actions@install-llvm"
+check "dependencies install before LLVM" line_before .github/workflows/build-x86_64.yml "name: Install build dependencies" "name: Install LLVM"
 check "all YAML and JSON files parse" yaml_parse_all
 
 config_no_duplicates() {
