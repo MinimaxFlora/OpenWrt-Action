@@ -206,6 +206,8 @@ check "config includes tcp-brutal" contains config/x86_64.config "CONFIG_PACKAGE
 check "config includes nft-fullcone" contains config/x86_64.config "CONFIG_PACKAGE_kmod-nft-fullcone=y"
 check "config includes argon theme" contains config/x86_64.config "CONFIG_PACKAGE_luci-theme-argon=y"
 check "build clones extra packages" contains build.sh "clone-extra-packages.sh"
+check "build fixes vermagic to kernel version" contains build.sh "fix-vermagic.sh"
+check "debug fixes vermagic to kernel version" contains .github/workflows/debug.yml "fix-vermagic.sh"
 check "toolchain workflow calls build.sh" contains .github/workflows/toolchain-x86_64.yml "bash build.sh x86_64 toolchain"
 check "config includes BBRv3" contains config/x86_64.config "CONFIG_PACKAGE_kmod-tcp-bbr3=y"
 check "config includes MT7927 firmware" contains config/x86_64.config "CONFIG_PACKAGE_kmod-mt7927-firmware=y"

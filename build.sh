@@ -100,6 +100,7 @@ for repo in "$source_dir" "$source_dir"/feeds/*; do
     fi
 done
 bash scripts/clone-extra-packages.sh "$source_dir" "$target"
+bash scripts/fix-vermagic.sh "$source_dir"
 # Deterministic source mtimes keep restored stamp names valid; see pitfalls.
 python3 scripts/restore-mtime.py "$source_dir"
 

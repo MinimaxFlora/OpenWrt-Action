@@ -71,6 +71,9 @@ jobs:
       - name: Clone extra packages
         run: bash scripts/clone-extra-packages.sh openwrt x86_64
 
+      - name: Fix vermagic to kernel version hash
+        run: bash scripts/fix-vermagic.sh openwrt
+
       # Deterministic source mtimes keep restored stamp names valid; see pitfalls.
       - name: Restore source mtimes
         run: python3 scripts/restore-mtime.py openwrt
