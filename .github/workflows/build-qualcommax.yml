@@ -124,7 +124,7 @@ jobs:
           UPLOAD_DIR: upload
           RELEASE_TITLE: qualcommax_ipq60xx
           CONFIG_PATH: config/${{ inputs.arch }}.config
-          FLASHING_NOTE: Flash the squashfs-sysupgrade.bin via LuCI sysupgrade or U-Boot; do not preserve the closed-source configuration.
+          FLASHING_NOTE: 请通过 LuCI 系统升级或 U-Boot 刷入 squashfs-sysupgrade.bin，不要保留闭源固件的配置。
         run: bash scripts/release-notes.sh release-notes.md
 
       # Both variants share this tag; append so the other variant stays.

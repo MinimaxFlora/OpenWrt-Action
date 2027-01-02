@@ -9,7 +9,7 @@ firmware_date="${FIRMWARE_DATE:-unknown}"
 upload_dir="${UPLOAD_DIR:-upload}"
 release_title="${RELEASE_TITLE:-x86_64}"
 config_path="${CONFIG_PATH:-config/x86_64.config}"
-flashing_note="${FLASHING_NOTE:-Use the \`combined-efi\` image for UEFI boot and the plain \`combined\` image for legacy BIOS boot.}"
+flashing_note="${FLASHING_NOTE:-UEFI 启动请用 \`combined-efi\` 镜像，传统 BIOS 启动请用普通 \`combined\` 镜像。}"
 
 human_size() {
     local bytes="$1"
@@ -22,28 +22,27 @@ human_size() {
 }
 
 {
-    echo "# $release_title"
+    echo "# ✨ $release_title"
     echo
-    echo "Manual GitHub Actions build of $release_title firmware (${firmware_date}, kernel ${kernel_version})."
+    echo "手动编译固件，构建日期 ${firmware_date}，内核版本 ${kernel_version}。"
     echo
-    echo "## Source"
+    echo "### 📦 固件信息"
     echo
-    echo "- Repository: [zerowrt/zerowrt](https://github.com/zerowrt/zerowrt)"
-    echo "- Ref: \`${source_ref}\`"
-    echo "- Commit: \`${source_sha}\`"
-    echo "- Kernel: \`${kernel_version}\`"
+    echo "- 源码仓库：[zerowrt/zerowrt](https://github.com/zerowrt/zerowrt)"
+    echo "- 源码分支：\`${source_ref}\`"
+    echo "- 源码提交：\`${source_sha}\`"
+    echo "- 内核版本：\`${kernel_version}\`"
+    echo "- 构建日期：${firmware_date}"
     echo
-    echo "## Configuration"
+    echo "### ⚙️ 编译配置"
     echo
-    echo "- \`CONFIG_ALL_KMODS=y\`"
-    echo "- \`CONFIG_ALL_NONSHARED=y\`"
+    echo "- \`CONFIG_ALL_KMODS=y\`：全部内核模块编译为可安装包"
+    echo "- \`CONFIG_ALL_NONSHARED=y\`：全部非共享包一并编译"
+    echo "- 基础配置为本仓库的 \`${config_path}\`，本次编译的完整 \`.config\` 已作为附件一并发布，可据此复现与核查。"
     echo
-    echo "The base diffconfig is \`$config_path\` in this repository;"
-    echo "the expanded \`.config\` used for this build is attached below."
+    echo "### 📁 文件列表"
     echo
-    echo "## Files"
-    echo
-    echo "| File | Size |"
+    echo "| 文件 | 大小 |"
     echo "| --- | --- |"
     if [[ -d "$upload_dir" ]]; then
         while IFS= read -r file; do
@@ -52,18 +51,17 @@ human_size() {
         done < <(find "$upload_dir" -maxdepth 1 -type f | LC_ALL=C sort)
     fi
     echo
-    echo "## Verify"
+    echo "### ✅ 校验方法"
     echo
-    echo "Download the firmware and the \`sha256sums\` file into one directory, then run:"
+    echo "把固件与 \`sha256sums\` 下载到同一目录，执行："
     echo
     echo '```sh'
     echo "sha256sum -c *sha256sums"
     echo '```'
     echo
-    echo "## Flashing"
+    echo "### ⚠️ 刷机说明"
     echo
-    echo "$flashing_note Back up your configuration first; flashing"
-    echo "is at your own risk."
+    echo "$flashing_note 刷机前请先备份配置，刷机风险自负。"
 } >"$output_file"
 
 echo "release notes written to $output_file"

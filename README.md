@@ -3,107 +3,107 @@
 </p>
 
 <p align="center">
-  Build OpenWrt x86_64, Ruijie X60 New, and qualcommax/ipq60xx firmware (five 6 MiB-kernel devices, or the other 19 ipq60xx devices) on GitHub Actions, manually, with the default 7.4 kernel.
+  在 GitHub Actions 上手动编译 OpenWrt x86_64、锐捷 X60 New 与qualcommax/ipq60xx 固件（五台 6 MiB 内核分区设备，或其余 19 台 ipq60xx 设备），使用默认的 7.4 内核。
 </p>
 
 <p align="center">
-  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml"><img src="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/qc.yml"><img src="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/qc.yml/badge.svg" alt="QC"></a>
-  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/releases"><img src="https://img.shields.io/github/v/release/MinimaxFlora/OpenWrt-Action" alt="Release"></a>
-  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/releases"><img src="https://img.shields.io/github/downloads/MinimaxFlora/OpenWrt-Action/total" alt="Downloads"></a>
-  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/stargazers"><img src="https://img.shields.io/github/stars/MinimaxFlora/OpenWrt-Action" alt="Stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/MinimaxFlora/OpenWrt-Action" alt="License"></a>
+  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml"><img src="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml/badge.svg" alt="编译"></a>
+  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/qc.yml"><img src="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/qc.yml/badge.svg" alt="质量检查"></a>
+  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/releases"><img src="https://img.shields.io/github/v/release/MinimaxFlora/OpenWrt-Action" alt="最新版本"></a>
+  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/releases"><img src="https://img.shields.io/github/downloads/MinimaxFlora/OpenWrt-Action/total" alt="下载量"></a>
+  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/stargazers"><img src="https://img.shields.io/github/stars/MinimaxFlora/OpenWrt-Action" alt="星标"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/MinimaxFlora/OpenWrt-Action" alt="许可证"></a>
 </p>
 
 <p align="center">
-  <a href="README_zh.md">简体中文</a> · <a href="README_zh_TW.md">繁體中文</a> · English · <a href="README_ja.md">日本語</a> · <a href="README_ko.md">한국어</a>
+  简体中文 · <a href="README_zh_TW.md">繁體中文</a> · <a href="README_en.md">English</a> · <a href="README_ja.md">日本語</a> · <a href="README_ko.md">한국어</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/releases">Download</a> ·
-  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml">Build</a> ·
-  <a href="docs/README.md">Docs</a>
+  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/releases">下载</a> ·
+  <a href="https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml">编译</a> ·
+  <a href="docs/README.md">文档</a>
 </p>
 
-## Highlights
+## 亮点
 
-- Manual builds only: pushing code never compiles firmware; only the QC workflow runs automatically.
-- Builds the `zerowrt-25.12` branch of `zerowrt/zerowrt` for x86_64, Ruijie X60 New (mediatek/filogic), or qualcommax/ipq60xx on an `ubuntu-26.04` runner with its default 7.4 kernel; pick the architecture when starting the workflow, and qualcommax_ipq60xx_6m builds the five 6 MiB-kernel devices (JDCloud RE-CS-02/RE-CS-07/RE-SS-01, Link NN6000 v1/v2) and qualcommax_ipq60xx builds the other 19 ipq60xx devices, each in one run.
-- One diffconfig per device (`config/x86_64.config`, `config/mediatek_filogic.config`, `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config`) is the single source of truth, including `CONFIG_ALL_KMODS=y` and `CONFIG_ALL_NONSHARED=y`.
-- One cache only: the prebuilt tools/toolchain image on GHCR, produced by MinimaxFlora/zerowrt_cache. No `actions/cache`, so no 10 GB repository cache limit to blow. Source mtimes are restored to each file's last-commit time before the restore, so stamp names match the cache instead of the checkout time and a source update only invalidates the files it touched.
-- Every build publishes its fixed release (`x86_64`, `mediatek_filogic`, or `qualcommax_ipq60xx`, tag and name), replacing the previous one, with default-named firmware images, the manifest, the expanded `.config`, and a `sha256sums` file that verifies as downloaded.
-- A separate cleanup workflow prunes old releases and workflow runs and never deletes the `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, or shared `kmod-snapshot` releases.
-- A manual U-Boot workflow builds FIP and BL2 images for every MT798x model from [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) and publishes them to the fixed `uboot` release with shortened asset names.
+- 仅手动编译：推送代码不会编译固件，自动运行的只有质量检查工作流。
+- 在 `ubuntu-26.04` 运行器上编译 `zerowrt/zerowrt` 的 `zerowrt-25.12` 分支 x86_64、锐捷 X60 New（mediatek/filogic）或 qualcommax/ipq60xx 固件，使用其默认的 7.4 内核，启动工作流时选择架构，qualcommax_ipq60xx_6m 一次编译五台 6 MiB 内核分区设备（京东云 RE-CS-02/RE-CS-07/RE-SS-01、Link NN6000 v1/v2），qualcommax_ipq60xx 一次编译其余 19 台 ipq60xx 设备。
+- 每台设备一份 diffconfig（`config/x86_64.config`、`config/mediatek_filogic.config`、`config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config`）是配置来源，包含 `CONFIG_ALL_KMODS=y` 与 `CONFIG_ALL_NONSHARED=y`。
+- 只有一个缓存：GHCR 上的预编译工具链镜像，由 MinimaxFlora/zerowrt_cache 产出。不用 `actions/cache`，不会撞上仓库 10 GB 缓存上限。恢复缓存前会把源码文件时间还原为每个文件最后一次提交的时间，使 stamp 名称与缓存一致，而不是随检出时间变化；源码更新也只失效它改动过的文件。
+- 每次编译都发布对应设备的固定版本（`x86_64`、`mediatek_filogic` 或 `qualcommax_ipq60xx`，标签与名称相同）并替换旧版本，附带默认命名的固件镜像、清单文件、展开后的 `.config`，以及下载后可直接校验的 `sha256sums`。
+- 独立的清理工作流负责删除旧版本与旧运行记录，且永不删除 `x86_64`、`mediatek_filogic`、`qualcommax_ipq60xx`、`uboot` 与共享的 `kmod-snapshot` 版本。
+- 手动的 U-Boot 工作流从 [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) 为所有 MT798x 型号编译 FIP 与 BL2 镜像，并以精简后的文件名发布到固定的 `uboot` 版本。
 
-## How to build
+## 如何编译
 
-1. Make sure the prebuilt toolchain cache image for the device already exists on GHCR (`ghcr.io/minimaxflora/x86_64`, `ghcr.io/minimaxflora/mediatek_filogic`, or `ghcr.io/minimaxflora/qualcommax` for both qualcommax variants), produced by the toolchain workflow in [MinimaxFlora/zerowrt_cache](https://github.com/MinimaxFlora/zerowrt_cache); rebuild it there only when the toolchain, gcc, or config changes. The firmware build also publishes signed kernel modules whenever the kernel vermagic changes: all devices append their target-prefixed archive (`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx_6m-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`) to the one shared accumulating `kmod-snapshot` release — only adding or same-name replacing, never deleting old kernels' assets — synced to https://kmod.tatalvpai.vip/x86_64/ and https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx_6m/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/; it also merges its device entry into the shared OTA index at https://api.tatalvpai.vip/openwrt-25.12.json without dropping the other devices; **Debug package** verbose-builds one package to surface its exact error.
-2. Open the [Actions tab](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml) and choose **Build OpenWrt** and pick `x86_64` or `mediatek_filogic` or `qualcommax_ipq60xx_6m` / `qualcommax_ipq60xx`.
-3. Click **Run workflow**.
-4. Wait for the run to finish, then download the artifact or the release assets for the chosen device. The source branch and kernel are fixed.
+1. 先确认对应设备的预编译工具链缓存镜像已在 GHCR 上（`ghcr.io/minimaxflora/x86_64`、`ghcr.io/minimaxflora/mediatek_filogic`，qualcommax 两个变体共用 `ghcr.io/minimaxflora/qualcommax`），由 [MinimaxFlora/zerowrt_cache](https://github.com/MinimaxFlora/zerowrt_cache) 的 toolchain 工作流产出；工具链、gcc 或配置变化时才需在那边重跑。固件编译还会在内核 vermagic 变化时发布签名内核模块：两台设备都把带 target 前缀的归档（`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx_6m-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`）追加到同一个共享累积的 `kmod-snapshot` 版本，只添加或同名替换、永不删除旧内核资产，并同步到 https://kmod.tatalvpai.vip/x86_64/ 与 https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx_6m/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/；同时把本设备的条目合并进共享的 OTA 索引 https://api.tatalvpai.vip/openwrt-25.12.json，不会覆盖另一台设备的条目；**Debug package** 可详细编译单个包以查看确切报错。
+2. 打开 [Actions 页面](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)，选择 **Build OpenWrt** 并选择 `x86_64` 或 `mediatek_filogic` 或 `qualcommax_ipq60xx_6m` / `qualcommax_ipq60xx`。
+3. 点击 **Run workflow**。
+4. 等待运行结束，下载所选设备的构建产物或版本附件。源码分支与内核固定。
 
-Local build: `bash build.sh x86_64` or `bash build.sh mediatek_filogic`, or `bash build.sh qualcommax_ipq60xx_6m` / `bash build.sh qualcommax_ipq60xx` (`BUILD_SKIP_CACHE=1` skips the GHCR cache restore).
+本地编译：`bash build.sh x86_64` 或 `bash build.sh mediatek_filogic`, or `bash build.sh qualcommax_ipq60xx_6m` / `bash build.sh qualcommax_ipq60xx`（`BUILD_SKIP_CACHE=1` 跳过 GHCR 缓存恢复）。
 
-Only maintainers with write access can start a build. Fork the repository to run your own builds.
+只有拥有写权限的维护者可以启动编译。如需自行编译，请复刻（Fork）本仓库。
 
-## Configuration
+## 配置
 
-Edit `config/x86_64.config`, `config/mediatek_filogic.config`, or `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config` to change the firmware. It is a diffconfig: `make defconfig` expands it against the source defaults, so only list what differs. The default config selects the x86_64 generic target, LuCI with Simplified Chinese, and a 944 MB root filesystem partition.
+修改固件请编辑 `config/x86_64.config`、`config/mediatek_filogic.config` 或 `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config`。它是 diffconfig：`make defconfig` 会按源码默认值展开，所以只写与默认不同的项。默认配置选择 x86_64 通用目标、带简体中文的 LuCI，以及 944 MB 根文件系统分区。
 
-The fixed switches `CONFIG_ALL_KMODS=y` and `CONFIG_ALL_NONSHARED=y` live in the config file. After `defconfig`, `scripts/prepare-config.sh` asserts `CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y`. See [docs/config.md](docs/config.md).
+固定开关 `CONFIG_ALL_KMODS=y`、`CONFIG_ALL_NONSHARED=y` 就写在配置文件里。`scripts/prepare-config.sh` 在 `defconfig` 后断言 `CONFIG_TARGET_x86_64=y` 与 `CONFIG_LINUX_7_4=y`。详见 [docs/config.md](docs/config.md)。
 
-## Artifacts and releases
+## 产物与版本
 
-Each build uploads a device artifact (kept for 14 days) and publishes the release tagged and named for the device (`x86_64`, `mediatek_filogic`, or `qualcommax_ipq60xx`), deleting the previous release and tag first so assets never accumulate. Files keep their default build names, for example `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`.
+每次编译都会上传对应设备的构建产物（保留 14 天），并发布标签与名称均为设备名的版本（`x86_64`、`mediatek_filogic` 或 `qualcommax_ipq60xx`）；发布前先删除旧版本与旧标签，附件不会累积。文件保持默认编译名称，例如 `zerowrt-x86-64-generic-squashfs-combined-efi.img.gz`。
 
-Verify downloads before flashing:
+刷机前先校验下载文件：
 
 ```sh
 sha256sum -c *sha256sums
 ```
 
-Use the `combined-efi` image for UEFI boot and the plain `combined` image for legacy BIOS boot. The default LAN address is `10.0.0.1`. Back up your configuration first; flashing is at your own risk.
+UEFI 启动使用 `combined-efi` 镜像，传统 BIOS 启动使用普通的 `combined` 镜像。默认局域网地址为 `10.0.0.1`。刷机前请先备份配置，刷机风险自担。
 
 ## U-Boot
 
-The **Build U-Boot** workflow is manual only and builds FIP and BL2 images for every MT798x model from the `master` branch of [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) with fixed parameters: version 2025, default variant, bootstrap failsafe theme, `MULTI_LAYOUT` and `FIXED_MTDPARTS` enabled, build log saved, BL2 images copied. It publishes the fixed `uboot` release (tag and name), replacing the previous one, and shortens asset names by dropping the upstream version, author, md5, and timestamp segments, for example `fip-mt7981_comfast_cf-wr632ax_dhcpd-fixed-parts-multi-layout.bin`. Read the upstream README before flashing U-Boot; flashing is at your own risk.
+**Build U-Boot** 工作流仅手动触发，从 [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd) 的 `master` 分支以固定参数为所有 MT798x 型号编译 FIP 与 BL2 镜像：版本 2025、默认变体、bootstrap 故障恢复主题、启用 `MULTI_LAYOUT` 与 `FIXED_MTDPARTS`、保存编译日志、复制 BL2 镜像。它发布固定的 `uboot` 版本（标签与名称相同）并替换旧版本，附件名去掉上游的版本、作者、md5 与时间戳片段，例如 `fip-mt7981_comfast_cf-wr632ax_dhcpd-fixed-parts-multi-layout.bin`。刷 U-Boot 前请先阅读上游 README，刷机风险自担。
 
-## Cleanup
+## 清理
 
-The **Cleanup** workflow is manual only and deletes for real by default; turn `dry_run` on to only print what would be deleted. It keeps the newest 10 releases besides the fixed `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, and `kmod-*` releases, which it never deletes, and deletes completed workflow runs older than 30 days (always keeping the newest 10 runs per workflow). Adjust `keep_releases`, `keep_run_days`, `keep_runs_per_workflow`, and `dry_run` when starting it.
+**Cleanup** 工作流仅手动触发，默认直接真删；打开 `dry_run` 则只打印将要删除的内容。它在固定的 `x86_64`、`mediatek_filogic`、`qualcommax_ipq60xx`、`uboot` 与 `kmod-*` 版本之外保留最新 10 个版本（这些固定版本永不删除），并删除 30 天前已完成的运行记录（每个工作流始终保留最新 10 条）。启动时可调整 `keep_releases`、`keep_run_days`、`keep_runs_per_workflow` 与 `dry_run`。
 
-## How it works
+## 工作原理
 
-The build frees disk space first (`MinimaxFlora/actions@free-disk`, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs build dependencies and LLVM 23.0.1 (`MinimaxFlora/actions` setup branches), clones the OpenWrt source, updates feeds, restores source mtimes to each file's last-commit time, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the chosen target's release (x86_64/mediatek replace the previous one; the qualcommax variants append to their shared tag), plus its signed kmod archive on a new vermagic and its entry in the shared OTA index. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
+编译先释放磁盘空间（`MinimaxFlora/actions@free-disk`，必须在检出代码之前，因为它把合并卷挂载到工作区），然后检出本仓库、用 `MinimaxFlora/actions` 的 setup 分支安装编译依赖和 LLVM 23.0.1、克隆 OpenWrt 源码、更新 feeds、把源码文件时间还原为每个文件最后一次提交的时间、恢复 GHCR 工具链缓存、准备并校验配置、下载源码、编译（失败时自动单线程详细重试），最后整理、上传并发布所选目标的版本（x86_64/mediatek 替换旧版本，qualcommax 两个变体追加到共享 tag），同时在 vermagic 变化时发布签名内核模块包，并更新共享 OTA 索引中本设备的条目。完整链路与设计取舍见 [docs/architecture.md](docs/architecture.md)。
 
-## Documentation
+## 文档
 
-- [docs/README.md](docs/README.md) — documentation index
-- [docs/build.md](docs/build.md) — build procedure
-- [docs/config.md](docs/config.md) — diffconfig rules
-- [docs/release.md](docs/release.md) — artifacts, releases, and cleanup
-- [docs/troubleshooting.md](docs/troubleshooting.md) — common failures and fixes
+- [docs/README.md](docs/README.md) — 文档索引
+- [docs/build.md](docs/build.md) — 编译流程
+- [docs/config.md](docs/config.md) — diffconfig 规则
+- [docs/release.md](docs/release.md) — 产物、版本与清理
+- [docs/troubleshooting.md](docs/troubleshooting.md) — 常见故障与修复
 
-## FAQ
+## 常见问题
 
-**Why does pushing code not build firmware?**
-A full build takes hours, so compilation is a deliberate manual action. Pushes only run the fast QC workflow.
+**为什么推送代码不会编译固件？**
+完整编译需要数小时，所以编译是刻意的手动操作。推送只运行快速的质量检查工作流。
 
-**How do I build a different kernel instead of 7.4?**
-You cannot from config alone: on the `zerowrt-25.12` source branch 7.4 is the default kernel and there is no testing-kernel switch. A different kernel means changing the source branch and target kernel in your fork; this repository always builds 7.4.
+**如何编译 7.4 以外的内核？**
+只改配置做不到：在 `zerowrt-25.12` 源码分支上 7.4 是默认内核，没有测试内核开关。换内核需要在你的复刻仓库里改源码分支与目标内核；本仓库始终编译 7.4。
 
-**Where do I add packages?**
-Add `CONFIG_PACKAGE_<name>=y` lines to `config/x86_64.config` for packages that belong in the image. All kernel modules and non-shared packages are already built as installable packages.
+**在哪里添加软件包？**
+要放进镜像的软件包在 `config/x86_64.config` 中添加 `CONFIG_PACKAGE_<名称>=y`。全部内核模块与非共享软件包已经会编译为可安装软件包。
 
-**Can I build another target, such as a router board?**
-Only x86_64, Ruijie X60 New, and the qualcommax/ipq60xx devices above are supported; other targets would need their own config, cache image, and release.
+**可以编译路由器等其他目标吗？**
+只支持 x86_64、锐捷 X60 New 与上述 qualcommax/ipq60xx 设备；其他目标需要各自的配置、缓存镜像与版本。
 
-## Acknowledgements
+## 致谢
 
-- [MinimaxFlora/actions](https://github.com/MinimaxFlora/actions) for the free-disk, dependency setup, and LLVM install branches, and [sbwml/actions](https://github.com/sbwml/actions) (MIT) as their reference.
-- [ophub](https://github.com/ophub) and [VIKINGYFY](https://github.com/VIKINGYFY) for build-workflow ideas such as cache keying and retention cleanup.
-- The [OpenWrt](https://openwrt.org/) project and its contributors for the firmware itself.
+- [MinimaxFlora/actions](https://github.com/MinimaxFlora/actions) 提供的释放磁盘、依赖安装与 LLVM 安装分支，以及作为其参考的 [sbwml/actions](https://github.com/sbwml/actions)（MIT）。
+- [ophub](https://github.com/ophub) 与 [VIKINGYFY](https://github.com/VIKINGYFY) 的编译工作流思路，如缓存键设计与保留清理。
+- [OpenWrt](https://openwrt.org/) 项目及其贡献者提供的固件本身。
 
-## License
+## 许可证
 
-This repository is licensed under the [MIT License](LICENSE). OpenWrt, its feeds, and the packages inside the firmware keep their own licenses; the MIT license here covers only the workflows, scripts, config, and documentation in this repository. Flashing firmware is at your own risk.
+本仓库使用 [MIT 许可证](LICENSE)。OpenWrt、其 feeds 以及固件内的软件包保留各自的许可证；这里的 MIT 许可证只覆盖本仓库的工作流、脚本、配置与文档。刷机风险自担。

@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="README_zh.md">简体中文</a> · 繁體中文 · <a href="README.md">English</a> · <a href="README_ja.md">日本語</a> · <a href="README_ko.md">한국어</a>
+  <a href="README.md">简体中文</a> · 繁體中文 · <a href="README_en.md">English</a> · <a href="README_ja.md">日本語</a> · <a href="README_ko.md">한국어</a>
 </p>
 
 <p align="center">

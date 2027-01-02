@@ -117,7 +117,7 @@ jobs:
           UPLOAD_DIR: upload
           RELEASE_TITLE: mediatek_filogic
           CONFIG_PATH: config/mediatek_filogic.config
-          FLASHING_NOTE: Flash the squashfs-sysupgrade.bin from the bl-mt798x U-Boot web UI; do not preserve the closed-source configuration.
+          FLASHING_NOTE: 请在 bl-mt798x U-Boot 网页界面刷入 squashfs-sysupgrade.bin，不要保留闭源固件的配置。
         run: bash scripts/release-notes.sh release-notes.md
 
       # The fixed mediatek_filogic tag is replaced so old assets never accumulate.

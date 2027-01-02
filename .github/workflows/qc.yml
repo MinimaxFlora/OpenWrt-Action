@@ -88,7 +88,10 @@ jobs:
               try:
                   with open(path, encoding="utf-8") as handle:
                       for number, line in enumerate(handle, 1):
-                          if "#" in line and pattern.search(line.split("#", 1)[1]):
+                          # Only whole-line comments count; "#" inside a
+                        # quoted string (e.g. Chinese release-note
+                        # headings) is output text, not a comment.
+                        if line.lstrip().startswith("#") and pattern.search(line):
                               bad.append(f"{path}:{number}: {line.strip()}")
               except (IsADirectoryError, UnicodeDecodeError):
                   continue

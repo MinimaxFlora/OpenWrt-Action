@@ -368,7 +368,7 @@ check "99-custom prefers baked kmod target marker" contains files/etc/uci-defaul
 check "99-custom marker whitelist includes 6m" contains files/etc/uci-defaults/99-custom.sh "qualcommax_ipq60xx_6m | qualcommax_ipq60xx)"
 check "build.sh bakes kmod target marker" contains build.sh "files/etc/zerowrt-kmod-target"
 
-readmes=(README.md README_zh.md README_zh_TW.md README_ja.md README_ko.md)
+readmes=(README.md README_zh_TW.md README_en.md README_ja.md README_ko.md)
 languages=("简体中文" "繁體中文" "English" "日本語" "한국어")
 for readme in "${readmes[@]}"; do
     check "$readme exists" test -s "$readme"
@@ -471,7 +471,13 @@ release_notes_fixture() {
         grep -Fq "zerowrt-25.12" "$out" &&
         grep -Fq "0123456789abcdef" "$out" &&
         grep -Fq "7.4" "$out" &&
-        grep -Fxq "# x86_64" "$out" &&
+        grep -Fxq "# ✨ x86_64" "$out" &&
+        grep -Fq "### 📦 固件信息" "$out" &&
+        grep -Fq "### ⚙️ 编译配置" "$out" &&
+        grep -Fq "### 📁 文件列表" "$out" &&
+        grep -Fq "### ✅ 校验方法" "$out" &&
+        grep -Fq "### ⚠️ 刷机说明" "$out" &&
+        grep -Fq "手动编译固件" "$out" &&
         grep -Fq "CONFIG_ALL_KMODS=y" "$out" &&
         grep -Fq "combined-efi" "$out" &&
         grep -Fq "sha256sum -c" "$out"

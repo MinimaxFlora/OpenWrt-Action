@@ -124,7 +124,7 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   via `scripts/clone-extra-packages.sh` after feeds install.
 - Comments are English only, one concise line explaining why, not what.
   Preserve copyright, license, and security headers.
-- All five READMEs (`README.md`, `README_zh.md`, `README_zh_TW.md`,
+- All five READMEs (`README.md`, `README_zh_TW.md`, `README_en.md`,
   `README_ja.md`, `README_ko.md`) change together, with the same section
   order and fully translated text. There is one shared banner,
   `assets/banner.jpg` (copied from the maintainer's ZeroWrt assets); do not
