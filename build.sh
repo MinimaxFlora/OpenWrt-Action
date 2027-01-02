@@ -47,6 +47,10 @@ qualcommax_ipq60xx_6m | qualcommax_ipq60xx)
     usage
     ;;
 esac
+# Kmod target equals the arch name: the 6m variant needs its own feed
+# folder because fixed vermagic makes its kernel version string match
+# the standard variant, but the kernel configs differ.
+export KMOD_TARGET="$target"
 export SOURCE_REF="${SOURCE_REF:-zerowrt-25.12}"
 export BUILD_TARGET="$target"
 
@@ -60,7 +64,8 @@ if [[ "${BUILD_DRY_RUN:-}" == "1" ]]; then
         TARGET_BIN_DIR "$TARGET_BIN_DIR" \
         CACHE_IMAGE "$CACHE_IMAGE" \
         RELEASE_TAG "$RELEASE_TAG" \
-        OTA_DEVICE "$OTA_DEVICE"
+        OTA_DEVICE "$OTA_DEVICE" \
+        KMOD_TARGET "$KMOD_TARGET"
     exit 0
 fi
 
@@ -108,6 +113,9 @@ fi
 # Directory modes are forced: a 770 /etc breaks ubus and hangs boot.
 mkdir -p "$source_dir/files"
 cp -a files/. "$source_dir/files/"
+# First boot reads this marker: DISTRIB_TARGET cannot tell the two
+# qualcommax variants apart, so the build bakes the kmod folder name.
+printf '%s\n' "$KMOD_TARGET" >"$source_dir/files/etc/zerowrt-kmod-target"
 ota_version="$(grep -oP 'VERSION_NUMBER\),\K[0-9][^)]*' "$source_dir/include/version.mk" | head -n 1)"
 ota_build_date="$(date +%s)"
 export OTA_VERSION="$ota_version"
@@ -132,7 +140,8 @@ else
 fi
 cp .github/keys/key-build.pem "$source_dir/files/etc/apk/keys/"
 find "$source_dir/files" -type d -exec chmod 755 {} +
-chmod 644 "$source_dir/files/etc/apk/keys/key-build.pem"
+chmod 644 "$source_dir/files/etc/apk/keys/key-build.pem" \
+    "$source_dir/files/etc/zerowrt-kmod-target"
 chmod 755 "$source_dir/files/etc/uci-defaults/99-custom.sh"
 
 bash scripts/prepare-config.sh "$source_dir"

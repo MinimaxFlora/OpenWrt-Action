@@ -14,6 +14,7 @@ kmod_tag="kmod-snapshot"
 if [[ ! "$target_bin_dir" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] ||
     [[ "$target_bin_dir" == *".."* ]] ||
     [[ "$kmod_target" != "x86_64" && "$kmod_target" != "mediatek_filogic" &&
+        "$kmod_target" != "qualcommax_ipq60xx_6m" &&
         "$kmod_target" != "qualcommax_ipq60xx" ]]; then
     echo "error: unsafe kmod target arguments" >&2
     exit 1

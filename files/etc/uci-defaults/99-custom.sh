@@ -6,12 +6,23 @@ target=$(sed -n "s/^DISTRIB_TARGET='\(.*\)'/\1/p" /etc/openwrt_release)
 
 # Signed kmods live under <target>/<kernel-version> on the feed site;
 # map DISTRIB_TARGET to that prefix so each target gets its own folder.
+# The build bakes the exact kmod folder (the 6m variant shares
+# DISTRIB_TARGET with the standard one); old firmware falls back.
 kmod_target=
-case "$target" in
-x86/64) kmod_target=x86_64 ;;
-mediatek/filogic) kmod_target=mediatek_filogic ;;
-qualcommax/ipq60xx) kmod_target=qualcommax_ipq60xx ;;
-esac
+if [ -f /etc/zerowrt-kmod-target ]; then
+    case "$(cat /etc/zerowrt-kmod-target)" in
+    x86_64 | mediatek_filogic | qualcommax_ipq60xx_6m | qualcommax_ipq60xx)
+        kmod_target=$(cat /etc/zerowrt-kmod-target)
+        ;;
+    esac
+fi
+if [ -z "$kmod_target" ]; then
+    case "$target" in
+    x86/64) kmod_target=x86_64 ;;
+    mediatek/filogic) kmod_target=mediatek_filogic ;;
+    qualcommax/ipq60xx) kmod_target=qualcommax_ipq60xx ;;
+    esac
+fi
 sed -i '/targets/d' "$distfeeds"
 {
     [ -z "$kmod_target" ] ||

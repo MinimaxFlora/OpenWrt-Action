@@ -91,7 +91,7 @@ entry into the shared OTA index. Details in
   kmod release is the one shared accumulating `kmod-snapshot` for
   all targets: asset names are target-prefixed
   (`x86_64-7.4-<vermagic>-r1.tar.gz` /
-  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), a publish only adds
+  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx_6m-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), a publish only adds
   or same-name replaces its own archive, old assets and old vermagic
   folders are never deleted, and the feed layout is
   `kmod.tatalvpai.vip/<x86_64|mediatek_filogic>/<kernel-version>/`.

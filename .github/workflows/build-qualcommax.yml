@@ -52,10 +52,12 @@ jobs:
       - name: Build firmware
         run: bash build.sh ${{ inputs.arch }}
 
-      # Shared kmod-snapshot release: the qualcommax_ipq60xx asset prefix
-      # keeps this target's archives apart from the x86_64 ones.
+      # Shared kmod-snapshot release: each variant publishes under its
+      # own prefix, since fixed vermagic hides the kernel config split.
       - name: Collect kmods
-        run: bash scripts/kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx qualcommax_ipq60xx
+        env:
+          ARCH: ${{ inputs.arch }}
+        run: bash scripts/kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx "$ARCH"
 
       # Same vermagic means the signed feed already matches this kernel.
       - name: Check published kmod feed

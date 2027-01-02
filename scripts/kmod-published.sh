@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-target="${1:?usage: kmod-published.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx> <kernel-version>}"
-version="${2:?usage: kmod-published.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx> <kernel-version>}"
+target="${1:?usage: kmod-published.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx> <kernel-version>}"
+version="${2:?usage: kmod-published.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx> <kernel-version>}"
 
 # The target and version reach a URL path, so keep both to known shapes.
 # The target prefix matters: the same vermagic under the other target
 # must not make this target skip its own publish.
 case "$target" in
-x86_64 | mediatek_filogic | qualcommax_ipq60xx) ;;
+x86_64 | mediatek_filogic | qualcommax_ipq60xx_6m | qualcommax_ipq60xx) ;;
 *)
     echo "error: unexpected kmod target: $target" >&2
     exit 1

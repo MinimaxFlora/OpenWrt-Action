@@ -255,7 +255,9 @@ build_dispatch_qualcommax() {
         grep -qx "RELEASE_TAG=qualcommax_ipq60xx" <<<"$output" &&
         grep -qx "OTA_DEVICE=" <<<"$output" &&
         grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/qualcommax:latest" <<<"$output" &&
+        grep -qx "KMOD_TARGET=qualcommax_ipq60xx_6m" <<<"$output" &&
         grep -qx "CONFIG_FILE=config/qualcommax_ipq60xx.config" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)" &&
+        grep -qx "KMOD_TARGET=qualcommax_ipq60xx" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)" &&
         grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/qualcommax:latest" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)"
 }
 check "build.sh dispatch qualcommax env" build_dispatch_qualcommax
@@ -329,7 +331,7 @@ check "qualcommax config includes kmod-tun" contains config/qualcommax_ipq60xx_6
 check "qualcommax build is manual only" not_contains .github/workflows/build-qualcommax.yml "push:"
 check "qualcommax build uses zerowrt_cache image" contains build.sh "ghcr.io/minimaxflora/qualcommax:latest"
 check "qualcommax build appends to shared tag" contains .github/workflows/build-qualcommax.yml "release-publish.sh qualcommax_ipq60xx upload release-notes.md"
-check "qualcommax build collects kmods with its target prefix" contains .github/workflows/build-qualcommax.yml "kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx qualcommax_ipq60xx"
+check "qualcommax build collects kmods per variant prefix" contains .github/workflows/build-qualcommax.yml 'kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx "$ARCH"'
 check "qualcommax workflow never deletes the kmod release" not_contains .github/workflows/build-qualcommax.yml "gh release delete \"\$KMOD_TAG\""
 check "qualcommax build signs kmod with secret" contains .github/workflows/build-qualcommax.yml "secrets.APK_PRIVATE_KEY"
 check "qualcommax build dispatches sync to openwrt_core" contains .github/workflows/build-qualcommax.yml "repository: MinimaxFlora/openwrt_core"
@@ -362,6 +364,9 @@ check "standard qualcommax config excludes 6m devices" not_contains config/qualc
 check "standard qualcommax config excludes link 6m devices" not_contains config/qualcommax_ipq60xx.config "DEVICE_link_nn6000"
 check "cleanup never prunes qualcommax release" contains scripts/cleanup.sh '"qualcommax_ipq60xx"'
 check "99-custom maps qualcommax kmod feed" contains files/etc/uci-defaults/99-custom.sh "qualcommax/ipq60xx) kmod_target=qualcommax_ipq60xx"
+check "99-custom prefers baked kmod target marker" contains files/etc/uci-defaults/99-custom.sh "/etc/zerowrt-kmod-target"
+check "99-custom marker whitelist includes 6m" contains files/etc/uci-defaults/99-custom.sh "qualcommax_ipq60xx_6m | qualcommax_ipq60xx)"
+check "build.sh bakes kmod target marker" contains build.sh "files/etc/zerowrt-kmod-target"
 
 readmes=(README.md README_zh.md README_zh_TW.md README_ja.md README_ko.md)
 languages=("简体中文" "繁體中文" "English" "日本語" "한국어")
@@ -688,6 +693,23 @@ kmod_collect_mediatek_fixture() {
     test -f "$out/7.4~0123456789abcdef0123456789abcdef-r1/kmod-foo-7.4.apk"
 }
 check "kmod-collect mediatek uses its bin dir and prefix, shared tag" kmod_collect_mediatek_fixture
+
+kmod_collect_6m_fixture() {
+    local src="$tmp_dir/kmod-src-6m"
+    local out="$tmp_dir/kmod-feed-6m"
+    local bin="$src/bin/targets/qualcommax/ipq60xx"
+    mkdir -p "$bin/packages"
+    printf 'kernel - 7.4~49a8137046ea585514da374edc475322-r1\n' >"$bin/fw.manifest"
+    echo apk >"$bin/packages/kmod-foo-7.4.apk"
+    GITHUB_ENV="$tmp_dir/kmod-env-6m" \
+        bash scripts/kmod-collect.sh "$src" "$out" \
+        qualcommax/ipq60xx qualcommax_ipq60xx_6m >/dev/null || return 1
+    grep -qx "KMOD_TARGET=qualcommax_ipq60xx_6m" "$tmp_dir/kmod-env-6m" || return 1
+    grep -qx "KMOD_ARCHIVE=qualcommax_ipq60xx_6m-7.4-49a8137046ea585514da374edc475322-r1.tar.gz" \
+        "$tmp_dir/kmod-env-6m" || return 1
+    test -f "$out/7.4~49a8137046ea585514da374edc475322-r1/kmod-foo-7.4.apk"
+}
+check "kmod-collect accepts 6m as its own target" kmod_collect_6m_fixture
 
 ota_index_fixture() {
     local x86_upload="$tmp_dir/ota-x86-upload"

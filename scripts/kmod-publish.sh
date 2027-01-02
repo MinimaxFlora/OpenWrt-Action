@@ -5,7 +5,7 @@ set -euo pipefail
 # carry the target prefix, so a publish only adds or replaces its own
 # target+vermagic archive and never deletes the other target's or an
 # old kernel's assets.
-target="${1:?usage: kmod-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx>}"
+target="${1:?usage: kmod-publish.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx>}"
 archive="${KMOD_ARCHIVE:?KMOD_ARCHIVE is required}"
 version="${KMOD_VERSION:?KMOD_VERSION is required}"
 tag="${KMOD_TAG:-kmod-snapshot}"
@@ -13,7 +13,7 @@ tag="${KMOD_TAG:-kmod-snapshot}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 
 case "$target" in
-x86_64 | mediatek_filogic | qualcommax_ipq60xx) ;;
+x86_64 | mediatek_filogic | qualcommax_ipq60xx_6m | qualcommax_ipq60xx) ;;
 *)
     echo "error: unexpected kmod target: $target" >&2
     exit 1
@@ -40,7 +40,7 @@ New kernels only add archives; old archives and vermagic folders are never delet
 Latest publish: $target kernel $version
 Source commit: ${SOURCE_SHA:-unknown}
 Feed: https://kmod.tatalvpai.vip/$target/$version/packages.adb (synced by MinimaxFlora/openwrt_core from this release)
-Feed layout: https://kmod.tatalvpai.vip/<x86_64|mediatek_filogic|qualcommax_ipq60xx>/<kernel-version>/packages.adb"
+Feed layout: https://kmod.tatalvpai.vip/<x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx>/<kernel-version>/packages.adb"
 
 created=false
 if output="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" \

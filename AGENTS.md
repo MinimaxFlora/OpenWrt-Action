@@ -29,7 +29,7 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   version (`7.4~<vermagic>-r1` folders) to the one shared fixed
   `kmod-snapshot` release. Asset names carry the target prefix
   (`x86_64-7.4-<vermagic>-r1.tar.gz`,
-  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`); a publish only adds
+  `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx_6m-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`); a publish only adds
   its own archive or replaces the same-named one
   (`scripts/kmod-publish.sh`: `gh release upload --clobber`, creating
   the release only when it does not exist yet) and never deletes the
@@ -39,6 +39,7 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   asset in the release, all targets included. Publishing happens
   only when that target's vermagic folder
   (`x86_64/7.4~<vermagic>-r1`, `mediatek_filogic/7.4~<vermagic>-r1`, or
+  `qualcommax_ipq60xx_6m/7.4~<vermagic>-r1`, or
   `qualcommax_ipq60xx/7.4~<vermagic>-r1`)
   is not yet on the `kmod` branch of `MinimaxFlora/openwrt_core`;
   after publishing, the build sends that repository a
@@ -46,7 +47,7 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   scoped to `openwrt_core`) so it syncs the release archives into
   the kmod.tatalvpai.vip Pages feed
   (`https://kmod.tatalvpai.vip/x86_64/<kernel-version>/packages.adb`
-  and `https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/<kernel-version>/packages.adb`)
+  and `https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx_6m/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/<kernel-version>/packages.adb`)
   immediately; there is no hourly poll, so a failed dispatch
   needs a manual sync run. This repository
   must not publish a kmod Pages branch. Its own Pages site is only
@@ -85,8 +86,12 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   run (JDCloud RE-CS-02/RE-CS-07/RE-SS-01, Link NN6000 v1/v2) and
   qualcommax_ipq60xx builds the other 19 ipq60xx devices, both
   multi-profile with per-device rootfs; the other arches keep their
-  single device. The two qualcommax variants share the release tag,
-  kmod prefix/feed, and OTA target identity, so publishing appends to the
+  single device. The two qualcommax variants share the release tag
+  and OTA target identity, but publish kmods under separate prefixes
+  (`qualcommax_ipq60xx_6m` / `qualcommax_ipq60xx`): fixed vermagic
+  makes their kernel version strings identical while the kernel
+  configs differ, so a shared folder would let the first variant's
+  publish make the second variant skip its own forever, so publishing appends to the
   shared release (same-named assets clobbered, the other variant's
   assets and merged sha256sums entries kept) and the OTA merge keeps
   both variants' disjoint device entries. Builds always clone the `zerowrt-25.12`
@@ -101,9 +106,12 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   publish the kmod feed and the OTA index (one shared accumulating
   `kmod-snapshot` release, one merged OTA index; see the kmod rule
   above), and the first-boot overlay presets the target-prefixed
-  kmod feed URL (`x86/64` → `x86_64`, `mediatek/filogic` →
-  `mediatek_filogic`, `qualcommax/ipq60xx` →
-  `qualcommax_ipq60xx`) on all targets.
+  kmod feed URL on all targets: the build bakes
+  `/etc/zerowrt-kmod-target` (the arch name, so 6m firmware points
+  at `qualcommax_ipq60xx_6m`) and 99-custom prefers that marker,
+  falling back to the `DISTRIB_TARGET` mapping (`x86/64` → `x86_64`,
+  `mediatek/filogic` → `mediatek_filogic`, `qualcommax/ipq60xx` →
+  `qualcommax_ipq60xx`) for old firmware without the marker.
 - Reusable build workflows run, in order,
   `MinimaxFlora/actions@free-disk` (before checkout: it mounts the merged
   volume on the workspace and clears `/opt`), checkout,

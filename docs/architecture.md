@@ -151,7 +151,7 @@ and its tag before publishing, so firmware assets never accumulate.
 Kmods are the opposite: all targets share the one fixed
 `kmod-snapshot` release, asset names carry the target prefix
 (`x86_64-7.4-<vermagic>-r1.tar.gz` /
-`mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), and a publish only adds
+`mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx_6m-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), and a publish only adds
 its own archive or replaces the same-named one — a new kernel only
 adds, and old assets and old vermagic folders are never deleted.
 Firmware files keep their default build

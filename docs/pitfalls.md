@@ -333,6 +333,23 @@ source changes some stamps may still miss and the affected arch
 cache should be rebuilt in zerowrt_cache. CI-unverified until a
 firmware build on the new source passes.
 
+### 6m variant has its own kmod target (2027-01-02)
+
+Fixed vermagic makes the qualcommax 6m and standard kernels report
+the identical version string while their configs differ (6m closes
+IO_URING/MPTCP/KALLSYMS/PERF_EVENTS for the 6 MiB FIT limit). Sharing
+one kmod folder meant the first variant to publish made the second
+skip publishing forever (`kmod-published.sh` sees the folder), and
+users could install the other variant's modules. The 6m variant
+therefore publishes as its own kmod target `qualcommax_ipq60xx_6m`
+(asset prefix and feed folder), separate from `qualcommax_ipq60xx`.
+`DISTRIB_TARGET` is `qualcommax/ipq60xx` for both, so first boot
+cannot tell them apart from that alone: `build.sh` bakes
+`/etc/zerowrt-kmod-target` with the arch name and 99-custom prefers
+the marker (whitelisted), falling back to the old mapping when the
+marker is absent. Do not merge the two folders back, and keep the
+marker write in `build.sh` for every arch so the logic stays uniform.
+
 ## Release and tag naming
 
 ### `~` is illegal in git tags and release asset names (verified, fixed)
@@ -346,7 +363,7 @@ asset uploaded. The compile itself had succeeded; only publishing
 failed. sbwml's convention is the answer: archive asset names
 replace `~` with `-` and carry the target prefix
 (`x86_64-7.4-<vermagic>-r1.tar.gz`,
-`mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), and here all targets
+`mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx_6m-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), and here all targets
 share the one fixed `kmod-snapshot` tag, accumulating archives by
 target and vermagic. Rules: never put `~` in a tag or asset name; never
 rename the vermagic folder itself, or kmod apk dependencies stop
