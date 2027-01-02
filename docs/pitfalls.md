@@ -92,13 +92,13 @@ size budget under the 10 GB limit, not a quiet re-add.
 
 ### Toolchain workflow restoring its own cache (verified, fixed)
 
-`toolchain.yml` used to restore the old GHCR image before compiling.
-Stamp detection then skipped most work and the save step could skip
-publishing, so a manual "rebuild the cache" was a near no-op that
-republished the stale `dl/` it was meant to replace. It now restores
-no cache at all: a manual run recompiles tools/toolchain from
-scratch and publishes a fresh image. Do not re-add a restore step to
-"speed it up".
+The old in-repo `toolchain.yml` used to restore the old GHCR image
+before compiling. Stamp detection then skipped most work and the save
+step could skip publishing, so a manual "rebuild the cache" was a
+near no-op that republished the stale `dl/` it was meant to replace.
+That workflow was deleted 2027-01-02; caches are now produced by
+`MinimaxFlora/zerowrt_cache`. Do not re-add a cache-restore step to a
+cache-producing workflow to "speed it up".
 
 ### Clone mtimes renamed every stamp (verified, fixed)
 
@@ -128,8 +128,8 @@ Git Restore Mtime approach (their workflows clone the source
 first sighting of a file wins). `scripts/restore-mtime.py` does the
 same in `build.sh` after `clone-extra-packages.sh` (so its sed/curl
 edits are covered; the edited files are tracked, so their commit
-times stay deterministic) and before the cache restore, in both
-firmware and toolchain modes. It discovers every git repository in
+times stay deterministic) and before the cache restore, in the
+firmware build (and `debug.yml` mirrors it). It discovers every git repository in
 the tree (main source, `feeds/*`, `package/nikki`, and nested swaps
 such as `feeds/packages/net/nginx`, innermost last so its times win
 over paths the outer feed still tracks), streams `git log` newest
@@ -157,12 +157,12 @@ Nikki/nginx under 3 MB each, all-branches figures the single-branch
 blobless clone only partly downloads. That is minutes of download
 against a 2.5-hour toolchain rebuild per source update.
 
-Consequences: stamp names change once when this lands, so rerun the
-toolchain workflow once per target (x86_64, mediatek_filogic,
-qualcommax_ipq60xx) to republish caches with per-file stamp names;
-after that, a source or feed commit invalidates only the directories
-it touched. Rerun the toolchain workflow still when the toolchain,
-gcc version, or config changes. Verified locally with synthetic
+Consequences: stamp names change once when this lands, so the caches
+had to be republished once per target with per-file stamp names
+(now done in `MinimaxFlora/zerowrt_cache`); after that, a source or
+feed commit invalidates only the directories it touched. Rebuild a
+cache in zerowrt_cache still when the toolchain, gcc version, or
+config changes. Verified locally with synthetic
 two-clone fixtures (only the touched directory's stamp-input hash
 moved; same SHA hashed identically) and on the real packages feed;
 a full CI toolchain-plus-firmware cycle has not proven it yet.
@@ -559,12 +559,9 @@ syncing upstream.
 
 ### Step order is load-bearing (verified)
 
-The inlined free-disk step mounts a merged volume on the workspace
-and clears `/opt`; it must run before checkout and before the LLVM
-install into `/opt/clang`. It cannot move into `scripts/` because
-repository files do not exist before checkout. The same inlined
-steps repeat in the build/toolchain workflows for that reason;
-that duplication is intentional, not redundancy. `debug.yml`
+The free-disk action mounts a merged volume on the workspace
+and clears `/opt`; it must run before checkout, before the dependency
+setup, and before the LLVM install into `/opt/clang`. `debug.yml`
 intentionally has no free-disk step and no docker data-root move
 (maintainer decision, 2026-12-25): one package only needs the
 dependencies, LLVM, and the GHCR toolchain restore, so do not add
@@ -574,10 +571,10 @@ on device`, report that evidence instead of silently re-adding it.
 ### Runner image and apt sources (verified)
 
 The upstream openwrt-build-setup action hardcodes noble (24.04) apt
-sources that break the ubuntu-26.04 runner. Dependencies live in
-`scripts/install-dependencies.sh` with 26.04 package names. Do not
-reintroduce the action, and check new package names against the
-26.04 archive. Intermittent Microsoft apt 403s on ubuntu-26.04 are
+sources that break the ubuntu-26.04 runner. Dependencies live in the
+maintainer's `MinimaxFlora/actions@openwrt-build-setup` branch with
+26.04 package names. Do not reintroduce the upstream action, and
+check new package names against the 26.04 archive. Intermittent Microsoft apt 403s on ubuntu-26.04 are
 known noise; retry rather than redesigning around them.
 
 ### Workflow files need workflow-scope credentials to push (verified)

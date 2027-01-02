@@ -74,7 +74,7 @@ UEFI 启动使用 `combined-efi` 镜像，传统 BIOS 启动使用普通的 `com
 
 ## 工作原理
 
-编译先释放磁盘空间（内联的 free-disk 步骤，必须在检出代码之前，因为它把合并卷挂载到工作区），然后检出本仓库、安装 LLVM（内联步骤）、用运行器原生软件源安装编译依赖、克隆 OpenWrt 源码、更新 feeds、把源码文件时间还原为每个文件最后一次提交的时间、恢复 GHCR 工具链缓存、准备并校验配置、下载源码、编译（失败时自动单线程详细重试），最后整理、上传并发布所选设备的版本并替换旧版本，同时在 vermagic 变化时发布签名内核模块包，并更新共享 OTA 索引中本设备的条目。完整链路与设计取舍见 [docs/architecture.md](docs/architecture.md)。
+编译先释放磁盘空间（`MinimaxFlora/actions@free-disk`，必须在检出代码之前，因为它把合并卷挂载到工作区），然后检出本仓库、用 `MinimaxFlora/actions` 的 setup 分支安装编译依赖和 LLVM 23.0.1、克隆 OpenWrt 源码、更新 feeds、把源码文件时间还原为每个文件最后一次提交的时间、恢复 GHCR 工具链缓存、准备并校验配置、下载源码、编译（失败时自动单线程详细重试），最后整理、上传并发布所选目标的版本（x86_64/mediatek 替换旧版本，qualcommax 两个变体追加到共享 tag），同时在 vermagic 变化时发布签名内核模块包，并更新共享 OTA 索引中本设备的条目。完整链路与设计取舍见 [docs/architecture.md](docs/architecture.md)。
 
 ## 文档
 
@@ -100,7 +100,7 @@ UEFI 启动使用 `combined-efi` 镜像，传统 BIOS 启动使用普通的 `com
 
 ## 致谢
 
-- [sbwml/actions](https://github.com/sbwml/actions)（MIT）提供的释放磁盘与 LLVM 安装逻辑（已内联适配），以及 [sbwml/openwrt-llvm-toolchain](https://github.com/sbwml/openwrt-llvm-toolchain) 提供的 LLVM 压缩包。
+- [MinimaxFlora/actions](https://github.com/MinimaxFlora/actions) 提供的释放磁盘、依赖安装与 LLVM 安装分支，以及作为其参考的 [sbwml/actions](https://github.com/sbwml/actions)（MIT）。
 - [ophub](https://github.com/ophub) 与 [VIKINGYFY](https://github.com/VIKINGYFY) 的编译工作流思路，如缓存键设计与保留清理。
 - [OpenWrt](https://openwrt.org/) 项目及其贡献者提供的固件本身。
 

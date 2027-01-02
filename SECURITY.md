@@ -3,7 +3,7 @@
 ## Supported versions
 
 Only the latest release is supported. Firmware is rebuilt manually from
-`MinimaxFlora/openwrt`; fixes land by publishing a new release, not by
+`zerowrt/zerowrt` (branch `zerowrt-25.12`); fixes land by publishing a new release, not by
 patching old ones. If you run an older build, upgrade to the newest release
 before reporting a problem.
 
@@ -21,7 +21,10 @@ Workflows request the minimum `GITHUB_TOKEN` permissions they need:
 
 | Workflow | Permissions | Why |
 | --- | --- | --- |
-| `build.yml` | `contents: write` | Publish the firmware release. |
+| `build.yml` + reusable builds | `contents: write`, `packages: read` | Publish firmware/kmod releases and the OTA index; pull the GHCR cache. |
+| `debug.yml` | `contents: read`, `packages: read` | Single-package debug build; pull the GHCR cache. |
+| `pages.yml` | `contents: read`, `pages: write`, `id-token: write` | Deploy the OTA index to GitHub Pages. |
+| `uboot.yml` | `contents: write` | Publish the `uboot` release. |
 | `cleanup.yml` | `contents: write`, `actions: write` | Delete old releases and workflow runs. |
 | `qc.yml` | `contents: read` | Lint and test only. |
 
@@ -31,12 +34,13 @@ crafted input cannot inject shell commands.
 
 ## Third-party actions
 
-The build relies on one third-party action
-(`softprops/action-gh-release`) plus the official `actions/*` actions.
-The free-disk and LLVM install steps are inlined in `build.yml` (adapted
-from sbwml/actions, MIT); the LLVM tarball is downloaded from the
-sbwml/openwrt-llvm-toolchain releases, so treat bumping that version as a
-security-sensitive change too. These run with the workflow token, so treat
+The build relies on third-party actions
+(`softprops/action-gh-release`, `peter-evans/repository-dispatch`)
+plus the official `actions/*` actions and the maintainer's own
+`MinimaxFlora/actions` branches (`free-disk`, `openwrt-build-setup`,
+`install-llvm`; clang 23.0.1 from the maintainer's
+openwrt-llvm-toolchain fork), so treat changing those references or
+bumping that version as a security-sensitive change too. These run with the workflow token, so treat
 adding or changing an action reference as a security-sensitive change:
 prefer well-known publishers, keep tags current via Dependabot, and review
 what a new action does before merging. Cleanup deliberately uses the `gh`

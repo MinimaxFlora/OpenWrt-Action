@@ -2,7 +2,7 @@
 
 ## Diffconfig
 
-`config/x86_64.config` is a diffconfig: only values that differ from the
+Each `config/<arch>.config` is a diffconfig: only values that differ from the
 source defaults are listed, and `make defconfig` expands it into the full
 `.config`. Keep it minimal; a full `.config` copied from a build would pin
 hundreds of defaults and break silently when the source moves.
@@ -36,8 +36,8 @@ image.
 
 ## Assertions
 
-After `defconfig`, `prepare-config.sh` fails the build unless
-`CONFIG_TARGET_x86_64=y` and `CONFIG_LINUX_7_4=y` are present. The
-workflow repeats the check as its
-own step so the gate is visible in the run log. A failure prints the
-relevant config lines; see [`troubleshooting.md`](troubleshooting.md).
+After `defconfig`, `prepare-config.sh` fails the build unless the
+target symbol (from `build.sh`, default `CONFIG_TARGET_x86_64` for
+`debug.yml`) and `CONFIG_LINUX_7_4=y` are present; `build.sh`
+repeats both checks. A failure prints the relevant config lines;
+see [`troubleshooting.md`](troubleshooting.md).

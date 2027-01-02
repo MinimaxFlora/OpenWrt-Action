@@ -6,16 +6,16 @@
 workflow_dispatch (manual only)
         |
         v
-free-disk (inlined)            merged volume on workspace, swap 8 GB
+MinimaxFlora/actions@free-disk merged volume on workspace, swap 8 GB
         |
         v
 actions/checkout@v7            this repository
         |
         v
-install LLVM (inlined)         clang into /opt/clang
+MinimaxFlora/actions@openwrt-build-setup  ubuntu-26.04 apt packages
         |
         v
-scripts/install-dependencies.sh  runner-native apt packages
+MinimaxFlora/actions@install-llvm         clang 23.0.1 into /opt/clang
         |
         v
 git clone zerowrt/zerowrt   blobless, zerowrt-25.12, record SOURCE_SHA
@@ -71,29 +71,27 @@ Pushes run the fast QC workflow. The only input is the arch choice
 kernel, and per-arch release are fixed. Qualcommax builds five 6 MiB-kernel devices
 (qualcommax_ipq60xx_6m) or the other 19 ipq60xx devices
 (qualcommax_ipq60xx) in one run (multi-profile, per-device rootfs);
-both variants share the release tag, kmod prefix/feed, and OTA
-identity, so publishing appends to the shared release and
-keeps the other variant's assets.
+both variants share the release tag and OTA identity, so publishing
+appends to the shared release and keeps the other variant's assets;
+kmod prefixes and feed folders are separate per variant
+(`qualcommax_ipq60xx_6m` vs `qualcommax_ipq60xx`), because fixed
+vermagic hides their kernel config split.
 
-### Own dependency script
+### Own setup actions
 
 The upstream openwrt-build-setup action hardcodes noble (24.04) apt
-sources,
-which break the `ubuntu-26.04` runner. `scripts/install-dependencies.sh`
-keeps its package set, adapted to 26.04 names (`libncurses-dev` instead of
-`libncurses5-dev`, plus `libbpf-dev` for the host BPF toolchain), and
-installs from the runner-native sources. The optional `docker-init` link is
-best-effort so it cannot fail the build.
+sources, which break the `ubuntu-26.04` runner. The maintainer's
+`MinimaxFlora/actions` branches replace it: `free-disk`,
+`openwrt-build-setup` (package set adapted to 26.04 names), and
+`install-llvm` (clang 23.0.1 from the maintainer's
+openwrt-llvm-toolchain fork).
 
 ### Step order
 
-The inlined free-disk step mounts its merged volume on the workspace and
+The free-disk action mounts its merged volume on the workspace and
 clears `/opt`, so it must run before checkout (which populates the
-workspace) and before the LLVM install step (which installs into
-`/opt/clang`). It lives in `build.yml` rather than `scripts/` because
-repository files do not exist on the runner before checkout. Both steps
-are adapted from sbwml/actions (MIT, Copyright (c) 2024 Bard); the LLVM
-tarball still comes from the sbwml/openwrt-llvm-toolchain releases.
+workspace), before the dependency setup, and before the LLVM install
+(which installs into `/opt/clang`).
 
 ### Cache: GHCR only, no actions/cache
 
@@ -136,7 +134,7 @@ version, or config changes, or when a clean GHCR cache is wanted.
 
 ### Config
 
-`config/x86_64.config` and `config/mediatek_filogic.config` are
+The four `config/<arch>.config` files are
 minimal diffconfigs holding the fixed switches
 (`CONFIG_ALL_KMODS=y` and `CONFIG_ALL_NONSHARED=y`; kernel 7.4 is
 the source branch default, so no testing-kernel switch exists). `prepare-config.sh` appends nothing,
@@ -145,9 +143,12 @@ runs `make defconfig`, then asserts the target symbol and
 
 ### Release naming
 
-The firmware release tag and name are fixed per device (`x86_64` /
-`mediatek_filogic`); each build deletes the previous firmware release
-and its tag before publishing, so firmware assets never accumulate.
+The firmware release tag and name are fixed per target (`x86_64` /
+`mediatek_filogic` / shared `qualcommax_ipq60xx`); x86_64 and
+mediatek builds delete the previous firmware release and its tag
+before publishing, so their assets never accumulate, while the two
+qualcommax variants append to the shared tag and keep each other's
+assets (merged `sha256sums`).
 Kmods are the opposite: all targets share the one fixed
 `kmod-snapshot` release, asset names carry the target prefix
 (`x86_64-7.4-<vermagic>-r1.tar.gz` /
@@ -164,7 +165,7 @@ date or kernel prefix.
 Firmware and kmod come from the same compile, so each build collects
 the kmod feed after organizing firmware and checks the `kmod` branch
 of `MinimaxFlora/openwrt_core` for the target's exact vermagic folder
-(`x86_64/7.4~<vermagic>-r1` / `mediatek_filogic/7.4~<vermagic>-r1`).
+(`<target>/7.4~<vermagic>-r1` for the four kmod targets).
 A new vermagic (or the first run, with no folder yet) signs and
 appends its target-prefixed archive to the shared `kmod-snapshot`
 release (`scripts/kmod-publish.sh`: `gh release upload --clobber`,
@@ -180,9 +181,8 @@ and there is no hourly poll, so a missing or expired token leaves
 the feed stale until a manual sync run, without blocking the
 firmware release.
 `openwrt_core` downloads those archives and serves the accumulating
-feed at kmod.tatalvpai.vip under `x86_64/<kernel-version>/` and
-`mediatek_filogic/<kernel-version>/`, keeping one Pages site per
-repository.
+feed at kmod.tatalvpai.vip under `<target>/<kernel-version>/` for
+the four kmod targets, keeping one Pages site per repository.
 This repository's Pages site is only the OTA API on the `api` branch
 (api.tatalvpai.vip): one index shared by all targets, where each
 build merges its own device entries (`scripts/ota-publish.sh` +

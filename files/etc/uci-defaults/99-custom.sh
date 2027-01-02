@@ -26,7 +26,7 @@ fi
 sed -i '/targets/d' "$distfeeds"
 {
     [ -z "$kmod_target" ] ||
-        echo "https://kmod.tatalvpai.vip/$kmod_target/$(grep kernel /etc/apk/world | awk -F= '{print $2}')/packages.adb"
+        echo "https://kmod.tatalvpai.vip/$kmod_target/$(grep '^kernel=' /etc/apk/world | awk -F= '{print $2}')/packages.adb"
     # extra packages
     echo "https://opkg.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"
     echo "https://package.tatalvpai.vip/openwrt-25.12/$(cat /etc/apk/arch)/packages.adb"

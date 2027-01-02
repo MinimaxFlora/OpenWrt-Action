@@ -97,8 +97,9 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   both variants' disjoint device entries. Builds always clone the `zerowrt-25.12`
   branch of zerowrt/zerowrt (kernel 7.4 is its default; never re-add
   `CONFIG_TESTING_KERNEL`) and always publish their fixed release (tag and
-  name: `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`),
-  replacing the previous one.
+  name: `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`;
+  x86_64/mediatek replace the previous one, qualcommax variants
+  append to the shared tag).
   `config/x86_64.config`, `config/mediatek_filogic.config`, and
   `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config` are the
   diffconfig sources, including `CONFIG_ALL_KMODS=y` and

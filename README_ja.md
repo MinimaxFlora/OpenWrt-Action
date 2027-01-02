@@ -74,7 +74,7 @@ UEFI ブートには `combined-efi` イメージ、レガシー BIOS ブート�
 
 ## 仕組み
 
-ビルドはまずディスク容量を解放し（インラインの free-disk ステップ。マージしたボリュームをワークスペースにマウントするため、チェックアウトより前に実行します）、このリポジトリをチェックアウトし、LLVM をインストールし（インラインステップ）、ランナー標準の apt ソースからビルド依存関係をインストールし、OpenWrt ソースをクローンし、feeds を更新し、ソースの mtime を各ファイルの最終コミット時刻に戻し、GHCR ツールチェーンキャッシュを復元し、設定を準備・検証し、ソースをダウンロードし、コンパイルし（失敗時はシングルスレッドの詳細出力で自動再試行）、最後に整理、アップロードし、前回分を置き換える選択デバイスのリリースを公開します。vermagic が変わった場合は署名済みカーネルモジュールアーカイブも公開し、共有 OTA インデックスの自分の項目を更新します。全体の流れと設計判断は [docs/architecture.md](docs/architecture.md) を参照してください。
+ビルドはまずディスク容量を解放し（`MinimaxFlora/actions@free-disk`。マージしたボリュームをワークスペースにマウントするため、チェックアウトより前に実行します）、このリポジトリをチェックアウトし、`MinimaxFlora/actions` の setup ブランチでビルド依存関係と LLVM 23.0.1 をインストールし、OpenWrt ソースをクローンし、feeds を更新し、ソースの mtime を各ファイルの最終コミット時刻に戻し、GHCR ツールチェーンキャッシュを復元し、設定を準備・検証し、ソースをダウンロードし、コンパイルし（失敗時はシングルスレッドの詳細出力で自動再試行）、最後に整理、アップロードし、選択ターゲットのリリースを公開します（x86_64/mediatek は前回分を置き換え、qualcommax の両バリアントは共有タグへ追加します）。vermagic が変わった場合は署名済みカーネルモジュールアーカイブも公開し、共有 OTA インデックスの自分の項目を更新します。全体の流れと設計判断は [docs/architecture.md](docs/architecture.md) を参照してください。
 
 ## ドキュメント
 
@@ -100,7 +100,7 @@ UEFI ブートには `combined-efi` イメージ、レガシー BIOS ブート�
 
 ## 謝辞
 
-- ディスク解放と LLVM セットアップのロジック（インライン適応、MIT）を提供する [sbwml/actions](https://github.com/sbwml/actions) と、LLVM tarball を提供する [sbwml/openwrt-llvm-toolchain](https://github.com/sbwml/openwrt-llvm-toolchain)。
+- ディスク解放、依存関係セットアップ、LLVM インストールのブランチを提供する [MinimaxFlora/actions](https://github.com/MinimaxFlora/actions) と、その参照である [sbwml/actions](https://github.com/sbwml/actions)（MIT）。
 - キャッシュキーや保持クリーンアップなど、ビルドワークフローのアイデアを提供する [ophub](https://github.com/ophub) と [VIKINGYFY](https://github.com/VIKINGYFY)。
 - ファームウェア自体を提供する [OpenWrt](https://openwrt.org/) プロジェクトとその貢献者。
 

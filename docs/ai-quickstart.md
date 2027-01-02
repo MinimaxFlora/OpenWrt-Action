@@ -13,7 +13,7 @@
 
 ## What this is
 
-A build pipeline only: eight workflows, sixteen shell scripts in `scripts/`,
+A build pipeline only: nine workflows, fifteen shell scripts in `scripts/`,
 four diffconfigs,
 five READMEs, and these docs. There is no OpenWrt source in this repository;
 the build clones `https://github.com/zerowrt/zerowrt.git` at run time.
@@ -25,7 +25,7 @@ build to 6.18).
 
 ## Build chain
 
-`free-disk` → checkout → `install-llvm` → `install-dependencies.sh` → clone
+`free-disk` → checkout → `openwrt-build-setup` → `install-llvm` → clone
 source → feeds → `clone-extra-packages.sh` → `restore-mtime.py`
 (source mtimes restored to each file's last-commit time) → GHCR toolchain
 restore (the only cache) → overlay →
@@ -52,7 +52,6 @@ entry into the shared OTA index. Details in
 | `config/x86_64.config` | x86_64 diffconfig source. |
 | `config/mediatek_filogic.config` | Mediatek/filogic diffconfig source (Ruijie RG-X60 New). |
 | `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config` | Qualcommax/ipq60xx diffconfig sources (6m: five devices; standard: 19 devices; multi-profile). |
-| `scripts/install-dependencies.sh` | Runner-native apt dependency install. |
 | `scripts/prepare-config.sh` | Apply diffconfig, run `defconfig`, assert target/kernel. |
 | `scripts/organize-firmware.sh` | Collect default-named artifacts, regenerate `sha256sums`. |
 | `scripts/release-notes.sh` | Generate traceable release notes. |
@@ -79,12 +78,13 @@ entry into the shared OTA index. Details in
 - Manual trigger gate: never add `push`, `pull_request`, or `schedule` to
   `build.yml`, and never start a build without the maintainer explicitly
   asking. Pushing runs QC only.
-- Step order: the inlined free-disk step runs before `actions/checkout`
-  (it mounts the merged volume on the workspace) and before the inlined
-  LLVM install step (it clears `/opt`).
+- Step order: `MinimaxFlora/actions@free-disk` runs before
+  `actions/checkout` (it mounts the merged volume on the workspace),
+  then `MinimaxFlora/actions@openwrt-build-setup`, then
+  `MinimaxFlora/actions@install-llvm` (free-disk clears `/opt`).
 - Never use the upstream openwrt-build-setup action: it hardcodes noble
   (24.04) apt sources that break the `ubuntu-26.04` runner. Dependencies
-  live in `scripts/install-dependencies.sh`.
+  live in the maintainer's `MinimaxFlora/actions` branches.
 - The build entry takes one arch choice: fixed `zerowrt-25.12` source
   branch, fixed per-device release tag and name (`x86_64` /
   `mediatek_filogic`), previous release replaced each build. Kmod
@@ -94,12 +94,11 @@ entry into the shared OTA index. Details in
   `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx_6m-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`), a publish only adds
   or same-name replaces its own archive, old assets and old vermagic
   folders are never deleted, and the feed layout is
-  `kmod.tatalvpai.vip/<x86_64|mediatek_filogic>/<kernel-version>/`.
+  `kmod.tatalvpai.vip/<target>/<kernel-version>/` (four kmod targets).
   All builds also merge into one OTA index without dropping the
   other targets' entries.
-- `config/x86_64.config` and `config/mediatek_filogic.config` are the
-  config sources, including `CONFIG_ALL_KMODS=y` and
-  `CONFIG_ALL_NONSHARED=y`.
+- The four `config/<arch>.config` files are the config sources,
+  including `CONFIG_ALL_KMODS=y` and `CONFIG_ALL_NONSHARED=y`.
 - Cleanup workflow inputs reach shell only through `env:`, never
   interpolated into `run:` scripts. Cleanup deletes for real by
   default and never prunes `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, or
@@ -138,12 +137,12 @@ works; only a maintainer-triggered manual build proves that.
 
 ## Failure ownership
 
-- Config assertion failures (`CONFIG_TARGET_x86_64` or `CONFIG_LINUX_7_4`
-  missing) belong to `config/x86_64.config` or `prepare-config.sh`; fix
-  them before any compile starts.
-- Dependency failures on the runner belong to
-  `scripts/install-dependencies.sh`; check package names against the
-  `ubuntu-26.04` archive, not noble.
+- Config assertion failures (target symbol or `CONFIG_LINUX_7_4`
+  missing) belong to the target's `config/<arch>.config` or
+  `prepare-config.sh`; fix them before any compile starts.
+- Dependency failures on the runner belong to the
+  `MinimaxFlora/actions@openwrt-build-setup` branch; check package
+  names against the `ubuntu-26.04` archive, not noble.
 - Source compile failures belong to `zerowrt/zerowrt`; reproduce with
   the exact commit recorded in the release notes or run
   log before changing this repository.

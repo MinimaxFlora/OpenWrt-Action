@@ -10,5 +10,6 @@ openwrt-25.12.json
 x86_64-*.tar.gz
 __pycache__/
 mediatek_filogic-*.tar.gz
+qualcommax_ipq60xx_6m-*.tar.gz
 qualcommax_ipq60xx-*.tar.gz
 pages-site.tmp.json

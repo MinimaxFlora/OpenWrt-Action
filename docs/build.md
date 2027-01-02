@@ -20,7 +20,9 @@ code never compiles firmware; it only runs QC.
 The same build also collects the target's `packages` directory
 (`bin/targets/x86/64/packages` or `bin/targets/mediatek/filogic/packages`)
 as the kmod feed. When the target's exact kernel version folder
-(`x86_64/7.4~<vermagic>-r1` or `mediatek_filogic/7.4~<vermagic>-r1`)
+(`x86_64/7.4~<vermagic>-r1`, `mediatek_filogic/7.4~<vermagic>-r1`,
+`qualcommax_ipq60xx_6m/7.4~<vermagic>-r1`, or
+`qualcommax_ipq60xx/7.4~<vermagic>-r1`)
 is not on the `kmod` branch of `MinimaxFlora/openwrt_core` yet, it
 signs the apk index with the `APK_PRIVATE_KEY` secret and uploads
 `<target>-7.4-<vermagic>-r1.tar.gz` (the asset name replaces the tilde
@@ -60,25 +62,28 @@ cache.
 
 Every build clones the `zerowrt-25.12` branch of `zerowrt/zerowrt`
 blobless, builds its default 7.4 kernel with all kernel modules
-and non-shared packages (fixed in `config/x86_64.config`), and publishes
-the `x86_64` release, replacing the previous one.
+and non-shared packages (fixed in the target's `config/<arch>.config`),
+and publishes the target's fixed release: x86_64 and mediatek_filogic
+replace the previous release, the two qualcommax variants append to
+their shared `qualcommax_ipq60xx` release.
 
 The job runs on `ubuntu-26.04` with a 350-minute timeout. Builds queue
 instead of cancelling each other.
 
 ## What the run does
 
-1. Frees disk space and adds swap (inlined free-disk step, before
-   checkout).
-2. Checks out this repository and installs LLVM 23.0.1 into `/opt/clang`
-   (inlined step; tarball from sbwml/openwrt-llvm-toolchain releases).
-3. Installs build dependencies with `scripts/install-dependencies.sh`.
+1. Frees disk space and adds swap (`MinimaxFlora/actions@free-disk`,
+   before checkout: it mounts the merged volume on the workspace).
+2. Checks out this repository, installs build dependencies
+   (`MinimaxFlora/actions@openwrt-build-setup`, ubuntu-26.04 names),
+   then LLVM 23.0.1 into `/opt/clang`
+   (`MinimaxFlora/actions@install-llvm`).
 4. Clones the source and records `SOURCE_SHA`.
 5. Updates and installs all feeds, then clones third-party packages
    that stay out of the zerowrt feeds (Nikki; Argon now lives in the zerowrt luci feed)
    into `openwrt/package/` with `scripts/clone-extra-packages.sh`,
    then restores every source file's mtime to its last-commit time
-   (`scripts/restore-mtime.py`, both build modes; clones are blobless
+   (`scripts/restore-mtime.py`; clones are blobless
    so history is cheap), because stamp names hash mtimes and fresh
    checkout times would rename them all.
 6. Pulls the GHCR toolchain cache image (the only cache; there is
@@ -94,9 +99,10 @@ instead of cancelling each other.
    so the real error is visible in the log.
 10. Organizes firmware into `upload/`, appends the kmod archive to
     the shared `kmod-snapshot` when the vermagic is new, uploads
-    the artifact, deletes the
-    previous device release, publishes the new one, and merges its
-    entry into the shared OTA index on the `api` Pages branch.
+    the artifact, publishes the device release (x86_64/mediatek
+    replace the previous one; qualcommax variants append to their
+    shared tag), and merges its entry into the shared OTA index on
+    the `api` Pages branch.
 
 ## Local verification
 

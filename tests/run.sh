@@ -331,7 +331,7 @@ check "qualcommax config includes kmod-tun" contains config/qualcommax_ipq60xx_6
 check "qualcommax build is manual only" not_contains .github/workflows/build-qualcommax.yml "push:"
 check "qualcommax build uses zerowrt_cache image" contains build.sh "ghcr.io/minimaxflora/qualcommax:latest"
 check "qualcommax build appends to shared tag" contains .github/workflows/build-qualcommax.yml "release-publish.sh qualcommax_ipq60xx upload release-notes.md"
-check "qualcommax build collects kmods per variant prefix" contains .github/workflows/build-qualcommax.yml 'kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx "$ARCH"'
+check "qualcommax build collects kmods per variant prefix" contains .github/workflows/build-qualcommax.yml "kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx \"\$ARCH\""
 check "qualcommax workflow never deletes the kmod release" not_contains .github/workflows/build-qualcommax.yml "gh release delete \"\$KMOD_TAG\""
 check "qualcommax build signs kmod with secret" contains .github/workflows/build-qualcommax.yml "secrets.APK_PRIVATE_KEY"
 check "qualcommax build dispatches sync to openwrt_core" contains .github/workflows/build-qualcommax.yml "repository: MinimaxFlora/openwrt_core"

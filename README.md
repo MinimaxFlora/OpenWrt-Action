@@ -74,7 +74,7 @@ The **Cleanup** workflow is manual only and deletes for real by default; turn `d
 
 ## How it works
 
-The build frees disk space first (inlined free-disk step, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs LLVM (inlined step), installs build dependencies from the runner-native apt sources, clones the OpenWrt source, updates feeds, restores source mtimes to each file's last-commit time, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the chosen device's release, replacing the previous one, plus its signed kmod archive on a new vermagic and its entry in the shared OTA index. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
+The build frees disk space first (`MinimaxFlora/actions@free-disk`, before checkout, because it mounts the merged volume on the workspace), checks out this repository, installs build dependencies and LLVM 23.0.1 (`MinimaxFlora/actions` setup branches), clones the OpenWrt source, updates feeds, restores source mtimes to each file's last-commit time, restores the GHCR toolchain cache, prepares and verifies the config, downloads sources, compiles (retrying single-threaded with verbose output on failure), then organizes, uploads, and publishes the chosen target's release (x86_64/mediatek replace the previous one; the qualcommax variants append to their shared tag), plus its signed kmod archive on a new vermagic and its entry in the shared OTA index. See [docs/architecture.md](docs/architecture.md) for the full chain and design decisions.
 
 ## Documentation
 
@@ -100,7 +100,7 @@ Only x86_64, Ruijie X60 New, and the qualcommax/ipq60xx devices above are suppor
 
 ## Acknowledgements
 
-- [sbwml/actions](https://github.com/sbwml/actions) (MIT) for the free-disk and LLVM setup logic adapted inline, and [sbwml/openwrt-llvm-toolchain](https://github.com/sbwml/openwrt-llvm-toolchain) for the LLVM tarball.
+- [MinimaxFlora/actions](https://github.com/MinimaxFlora/actions) for the free-disk, dependency setup, and LLVM install branches, and [sbwml/actions](https://github.com/sbwml/actions) (MIT) as their reference.
 - [ophub](https://github.com/ophub) and [VIKINGYFY](https://github.com/VIKINGYFY) for build-workflow ideas such as cache keying and retention cleanup.
 - The [OpenWrt](https://openwrt.org/) project and its contributors for the firmware itself.
 
