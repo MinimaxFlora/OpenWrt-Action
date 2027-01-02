@@ -23,7 +23,7 @@ and documentation. It does not contain OpenWrt source code.
 - Pass cleanup workflow inputs to shell through `env:`, never by
   interpolating them into `run:` scripts.
 - `config/x86_64.config` is the only firmware config source, including the
-  fixed testing-kernel and all-packages switches.
+  fixed all-packages switches.
 - Comments are English only, one line, explaining why.
 - Update all five READMEs together when user-facing behavior changes, keeping
   the same section order in every language.

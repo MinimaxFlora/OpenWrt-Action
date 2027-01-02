@@ -2,7 +2,7 @@
 set -euo pipefail
 
 output_file="${1:-release-notes.md}"
-source_ref="${SOURCE_REF:-kernel-7.4}"
+source_ref="${SOURCE_REF:-zerowrt-25.12}"
 source_sha="${SOURCE_SHA:-unknown}"
 kernel_version="${KERNEL_VERSION:-unknown}"
 firmware_date="${FIRMWARE_DATE:-unknown}"
@@ -35,7 +35,6 @@ human_size() {
     echo
     echo "## Configuration"
     echo
-    echo "- \`CONFIG_TESTING_KERNEL=y\` (kernel 7.4)"
     echo "- \`CONFIG_ALL_KMODS=y\`"
     echo "- \`CONFIG_ALL_NONSHARED=y\`"
     echo

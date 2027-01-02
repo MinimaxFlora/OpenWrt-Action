@@ -1,21 +1,19 @@
 #!/usr/bin/env bash
 # Single build entry shared by local runs and the GitHub workflows.
-# Usage: bash build.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx> [toolchain]
+# Usage: bash build.sh <x86_64|mediatek_filogic|qualcommax_ipq60xx_6m|qualcommax_ipq60xx>
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$repo_root"
 
 usage() {
-    echo "usage: bash build.sh <target> [toolchain]" >&2
+    echo "usage: bash build.sh <target>" >&2
     echo "targets: x86_64, mediatek_filogic, qualcommax_ipq60xx_6m, qualcommax_ipq60xx" >&2
     exit 1
 }
 
 target="${1:-}"
-mode="${2:-firmware}"
-[[ "$mode" == "firmware" || "$mode" == "toolchain" ]] || usage
-[[ $# -le 2 ]] || usage
+[[ $# -le 1 ]] || usage
 
 # Target facts live here once; workflows and local runs share them.
 case "$target" in
@@ -23,7 +21,7 @@ x86_64)
     export CONFIG_FILE="config/x86_64.config"
     export TARGET_SYMBOL="CONFIG_TARGET_x86_64"
     export TARGET_BIN_DIR="x86/64"
-    export CACHE_IMAGE="ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest"
+    export CACHE_IMAGE="ghcr.io/minimaxflora/x86_64:latest"
     export RELEASE_TAG="x86_64"
     export OTA_DEVICE="x86_64"
     ;;
@@ -31,7 +29,7 @@ mediatek_filogic)
     export CONFIG_FILE="config/mediatek_filogic.config"
     export TARGET_SYMBOL="CONFIG_TARGET_mediatek_filogic"
     export TARGET_BIN_DIR="mediatek/filogic"
-    export CACHE_IMAGE="ghcr.io/minimaxflora/openwrt-base-cache-mediatek_filogic:latest"
+    export CACHE_IMAGE="ghcr.io/minimaxflora/mediatek_filogic:latest"
     export RELEASE_TAG="mediatek_filogic"
     export OTA_DEVICE="ruijie_rg-x60-new"
     ;;
@@ -39,9 +37,9 @@ qualcommax_ipq60xx_6m | qualcommax_ipq60xx)
     export CONFIG_FILE="config/${target}.config"
     export TARGET_SYMBOL="CONFIG_TARGET_qualcommax_ipq60xx"
     export TARGET_BIN_DIR="qualcommax/ipq60xx"
-    # Both variants share one toolchain cache: same subtarget and
-    # toolchain, only the kernel config differs.
-    export CACHE_IMAGE="ghcr.io/minimaxflora/openwrt-base-cache-qualcommax_ipq60xx:latest"
+    # Both variants share the zerowrt_cache qualcommax cache image:
+    # same subtarget and toolchain, only the kernel config differs.
+    export CACHE_IMAGE="ghcr.io/minimaxflora/qualcommax:latest"
     export RELEASE_TAG="qualcommax_ipq60xx"
     export OTA_DEVICE=""
     ;;
@@ -49,15 +47,13 @@ qualcommax_ipq60xx_6m | qualcommax_ipq60xx)
     usage
     ;;
 esac
-export SOURCE_REF="${SOURCE_REF:-kernel-7.4}"
+export SOURCE_REF="${SOURCE_REF:-zerowrt-25.12}"
 export BUILD_TARGET="$target"
-export BUILD_MODE="$mode"
 
 # Dry-run lets tests verify dispatch without cloning or compiling.
 if [[ "${BUILD_DRY_RUN:-}" == "1" ]]; then
     printf '%s=%s\n' \
         BUILD_TARGET "$BUILD_TARGET" \
-        BUILD_MODE "$BUILD_MODE" \
         SOURCE_REF "$SOURCE_REF" \
         CONFIG_FILE "$CONFIG_FILE" \
         TARGET_SYMBOL "$TARGET_SYMBOL" \
@@ -100,68 +96,48 @@ for repo in "$source_dir" "$source_dir"/feeds/*; do
     fi
 done
 bash scripts/clone-extra-packages.sh "$source_dir" "$target"
-bash scripts/fix-vermagic.sh "$source_dir"
 # Deterministic source mtimes keep restored stamp names valid; see pitfalls.
 python3 scripts/restore-mtime.py "$source_dir"
 
-if [[ "$mode" == "firmware" ]]; then
-    # Local runs may skip the GHCR cache; CI must fail fast without it.
-    if [[ "${BUILD_SKIP_CACHE:-}" != "1" ]]; then
-        bash scripts/cache-restore.sh "$source_dir" "$CACHE_IMAGE"
-    fi
-
-    # The overlay presets the feed signing key and first-boot defaults.
-    # Directory modes are forced: a 770 /etc breaks ubus and hangs boot.
-    mkdir -p "$source_dir/files"
-    cp -a files/. "$source_dir/files/"
-    ota_version="$(grep -oP 'VERSION_NUMBER\),\K[0-9][^)]*' "$source_dir/include/version.mk" | head -n 1)"
-    ota_build_date="$(date +%s)"
-    export OTA_VERSION="$ota_version"
-    export OTA_BUILD_DATE="$ota_build_date"
-    if [[ -n "${GITHUB_ENV:-}" ]]; then
-        {
-            echo "OTA_VERSION=$ota_version"
-            echo "OTA_BUILD_DATE=$ota_build_date"
-        } >>"$GITHUB_ENV"
-    fi
-    mkdir -p "$source_dir/files/etc/ota" "$source_dir/files/etc/apk/keys"
-    # A baked device would outrank board.json in the OTA client, which is
-    # wrong for multi-device builds sharing one rootfs overlay.
-    if [[ -n "$OTA_DEVICE" ]]; then
-        printf '{"dist": "ZeroWrt", "device": "%s", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
-            "$OTA_DEVICE" "$ota_version" "$ota_build_date" \
-            >"$source_dir/files/etc/ota/build.json"
-    else
-        printf '{"dist": "ZeroWrt", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
-            "$ota_version" "$ota_build_date" \
-            >"$source_dir/files/etc/ota/build.json"
-    fi
-    cp .github/keys/key-build.pem "$source_dir/files/etc/apk/keys/"
-    find "$source_dir/files" -type d -exec chmod 755 {} +
-    chmod 644 "$source_dir/files/etc/apk/keys/key-build.pem"
-    chmod 755 "$source_dir/files/etc/uci-defaults/99-custom.sh"
+# Local runs may skip the GHCR cache; CI must fail fast without it.
+if [[ "${BUILD_SKIP_CACHE:-}" != "1" ]]; then
+    bash scripts/cache-restore.sh "$source_dir" "$CACHE_IMAGE"
 fi
+
+# The overlay presets the feed signing key and first-boot defaults.
+# Directory modes are forced: a 770 /etc breaks ubus and hangs boot.
+mkdir -p "$source_dir/files"
+cp -a files/. "$source_dir/files/"
+ota_version="$(grep -oP 'VERSION_NUMBER\),\K[0-9][^)]*' "$source_dir/include/version.mk" | head -n 1)"
+ota_build_date="$(date +%s)"
+export OTA_VERSION="$ota_version"
+export OTA_BUILD_DATE="$ota_build_date"
+if [[ -n "${GITHUB_ENV:-}" ]]; then
+    {
+        echo "OTA_VERSION=$ota_version"
+        echo "OTA_BUILD_DATE=$ota_build_date"
+    } >>"$GITHUB_ENV"
+fi
+mkdir -p "$source_dir/files/etc/ota" "$source_dir/files/etc/apk/keys"
+# A baked device would outrank board.json in the OTA client, which is
+# wrong for multi-device builds sharing one rootfs overlay.
+if [[ -n "$OTA_DEVICE" ]]; then
+    printf '{"dist": "ZeroWrt", "device": "%s", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
+        "$OTA_DEVICE" "$ota_version" "$ota_build_date" \
+        >"$source_dir/files/etc/ota/build.json"
+else
+    printf '{"dist": "ZeroWrt", "version": "%s", "build_date": %s, "series": "25.12"}\n' \
+        "$ota_version" "$ota_build_date" \
+        >"$source_dir/files/etc/ota/build.json"
+fi
+cp .github/keys/key-build.pem "$source_dir/files/etc/apk/keys/"
+find "$source_dir/files" -type d -exec chmod 755 {} +
+chmod 644 "$source_dir/files/etc/apk/keys/key-build.pem"
+chmod 755 "$source_dir/files/etc/uci-defaults/99-custom.sh"
 
 bash scripts/prepare-config.sh "$source_dir"
 grep -qx "${TARGET_SYMBOL}=y" "$source_dir/.config"
 grep -qx "CONFIG_LINUX_7_4=y" "$source_dir/.config"
-
-if [[ "$mode" == "toolchain" ]]; then
-    # No cache restore: this mode rebuilds the GHCR cache from scratch.
-    marker="${BASE_COMPILATION_MARKER:-$repo_root/base_compilation_marker}"
-    (
-        cd "$source_dir"
-        umask 022
-        touch "$marker"
-        make -j"$jobs" tools/compile toolchain/compile ||
-            make -j1 V=s tools/compile toolchain/compile
-    )
-    if [[ "${BUILD_SKIP_CACHE_SAVE:-}" != "1" ]]; then
-        bash scripts/cache-save.sh "$source_dir" "$CACHE_IMAGE" "$marker"
-    fi
-    echo "toolchain built for $target"
-    exit 0
-fi
 
 (
     cd "$source_dir"

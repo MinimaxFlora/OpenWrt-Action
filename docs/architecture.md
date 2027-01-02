@@ -18,7 +18,7 @@ install LLVM (inlined)         clang into /opt/clang
 scripts/install-dependencies.sh  runner-native apt packages
         |
         v
-git clone zerowrt/zerowrt   depth 1, kernel-7.4, record SOURCE_SHA
+git clone zerowrt/zerowrt   blobless, zerowrt-25.12, record SOURCE_SHA
         |
         v
 feeds update -a && feeds install -a
@@ -97,14 +97,17 @@ tarball still comes from the sbwml/openwrt-llvm-toolchain releases.
 
 ### Cache: GHCR only, no actions/cache
 
-There is exactly one cache per target: the GHCR image
-`ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (mediatek:
-`openwrt-base-cache-mediatek_filogic`), holding
-zstd chunks (image layers, adapted from smallprogram/OpenWrtAction)
-of `build_dir/`, `staging_dir/`, and `dl/` whole, `dl/go-mod-cache`
-included. `toolchain.yml` writes it; `build.yml` and `debug.yml`
-restore it after feeds and `clone-extra-packages.sh`, and fail fast
-if it is missing. Do not re-add `actions/cache` steps (ccache or
+There is exactly one cache per target, produced by the toolchain
+workflow in `MinimaxFlora/zerowrt_cache` (this repository has no
+toolchain workflow): `ghcr.io/minimaxflora/x86_64:latest`,
+`ghcr.io/minimaxflora/mediatek_filogic:latest`, and
+`ghcr.io/minimaxflora/qualcommax:latest` (both qualcommax variants),
+holding zstd chunks (image layers, adapted from
+smallprogram/OpenWrtAction) of `build_dir/`, `staging_dir/`, and
+`dl/` whole, `dl/go-mod-cache` included. `build.yml` and
+`debug.yml` restore it after feeds and `clone-extra-packages.sh`,
+and fail fast if it is missing; the cache must already exist from
+zerowrt_cache before a firmware build. Do not re-add `actions/cache` steps (ccache or
 download entries): they were removed on purpose. The repository
 Actions-cache limit is 10 GB total, and the old entries reached
 12.3 GB (three ~4.1 GB entries) and started evicting; a restored
@@ -117,7 +120,7 @@ steps back.
 
 Stamp names hash file mtimes, so `build.sh` runs
 `scripts/restore-mtime.py` after `clone-extra-packages.sh` and before
-the restore, in toolchain mode too: every file in every repository in
+the restore: every file in every repository in
 the tree (main source, feeds, Nikki, the nested nginx swap) gets its
 last-commit time back, the smallprogram Git Restore Mtime approach.
 Clones are blobless (`--filter=blob:none`, feeds unshallowed the same
@@ -128,20 +131,15 @@ tools anyway; with it, a source commit invalidates only the
 directories it touched, so the toolchain cache survives source
 updates (see `pitfalls.md`).
 
-`toolchain.yml` restores no cache at all, so a manual run recompiles
-tools/toolchain from scratch and republishes a fresh GHCR image;
-restoring the old image would make the run a near no-op and keep
-republishing the stale `dl/` it exists to replace. Rerun the
-toolchain workflow when the source toolchain, gcc version, or config
-changes, or when a clean GHCR cache is wanted.
+Rebuild a cache in zerowrt_cache when the source toolchain, gcc
+version, or config changes, or when a clean GHCR cache is wanted.
 
 ### Config
 
 `config/x86_64.config` and `config/mediatek_filogic.config` are
 minimal diffconfigs holding the fixed switches
-(`CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`,
-`CONFIG_ALL_NONSHARED=y`, `CONFIG_DEVEL=y`,
-`CONFIG_BPF_TOOLCHAIN_HOST=y`). `prepare-config.sh` appends nothing,
+(`CONFIG_ALL_KMODS=y` and `CONFIG_ALL_NONSHARED=y`; kernel 7.4 is
+the source branch default, so no testing-kernel switch exists). `prepare-config.sh` appends nothing,
 runs `make defconfig`, then asserts the target symbol and
 `CONFIG_LINUX_7_4=y`. Failing here costs seconds instead of hours.
 

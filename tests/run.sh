@@ -196,7 +196,8 @@ check "config selects x86_64 target" contains config/x86_64.config "CONFIG_TARGE
 check "config selects generic device" contains config/x86_64.config "CONFIG_TARGET_x86_64_DEVICE_generic=y"
 check "config includes LuCI" contains config/x86_64.config "CONFIG_PACKAGE_luci=y"
 check "config includes Simplified Chinese LuCI" contains config/x86_64.config "CONFIG_LUCI_LANG_zh_Hans=y"
-check "config enables testing kernel" contains config/x86_64.config "CONFIG_TESTING_KERNEL=y"
+check "config has no testing kernel switch" not_contains config/x86_64.config "CONFIG_TESTING_KERNEL"
+check "config keeps kallsyms" contains config/x86_64.config "CONFIG_KERNEL_KALLSYMS=y"
 check "config enables all kmods" contains config/x86_64.config "CONFIG_ALL_KMODS=y"
 check "config enables all nonshared" contains config/x86_64.config "CONFIG_ALL_NONSHARED=y"
 check "config target section is one line" contains config/x86_64.config "### Target ###"
@@ -206,24 +207,28 @@ check "config includes tcp-brutal" contains config/x86_64.config "CONFIG_PACKAGE
 check "config includes nft-fullcone" contains config/x86_64.config "CONFIG_PACKAGE_kmod-nft-fullcone=y"
 check "config includes argon theme" contains config/x86_64.config "CONFIG_PACKAGE_luci-theme-argon=y"
 check "build clones extra packages" contains build.sh "clone-extra-packages.sh"
-check "build fixes vermagic to kernel version" contains build.sh "fix-vermagic.sh"
-check "debug fixes vermagic to kernel version" contains .github/workflows/debug.yml "fix-vermagic.sh"
-check "toolchain workflow calls build.sh" contains .github/workflows/toolchain-x86_64.yml "bash build.sh x86_64 toolchain"
+check "build does not patch vermagic" not_contains build.sh "fix-vermagic.sh"
+check "debug does not patch vermagic" not_contains .github/workflows/debug.yml "fix-vermagic.sh"
+check "fix-vermagic script is gone" test ! -e scripts/fix-vermagic.sh
+check "build defaults to zerowrt-25.12 source" contains build.sh "SOURCE_REF:-zerowrt-25.12"
+check "debug defaults to zerowrt-25.12 source" contains .github/workflows/debug.yml "SOURCE_REF: zerowrt-25.12"
+check "toolchain workflows are gone" test ! -e .github/workflows/toolchain.yml
+check "x86 uses zerowrt_cache image" contains build.sh "ghcr.io/minimaxflora/x86_64:latest"
 check "config includes BBRv3" contains config/x86_64.config "CONFIG_PACKAGE_kmod-tcp-bbr3=y"
 check "config includes MT7927 firmware" contains config/x86_64.config "CONFIG_PACKAGE_kmod-mt7927-firmware=y"
 check "config includes ngbe" contains config/x86_64.config "CONFIG_PACKAGE_kmod-ngbe=y"
 check "config includes txgbe" contains config/x86_64.config "CONFIG_PACKAGE_kmod-txgbe=y"
 check "config includes rtl8152 vendor" contains config/x86_64.config "CONFIG_PACKAGE_kmod-usb-net-rtl8152-vendor=y"
 check "config includes mt7921u" contains config/x86_64.config "CONFIG_PACKAGE_kmod-mt7921u=y"
-check "config enables BPF toolchain" contains config/x86_64.config "CONFIG_BPF_TOOLCHAIN_HOST=y"
-check "config enables BTF" contains config/x86_64.config "CONFIG_KERNEL_DEBUG_INFO_BTF=y"
-check "config includes sched-bpf" contains config/x86_64.config "CONFIG_PACKAGE_kmod-sched-bpf=y"
+check "config has no BPF toolchain switch" not_contains config/x86_64.config "CONFIG_BPF_TOOLCHAIN_HOST"
+check "config has no built-in BTF" not_contains config/x86_64.config "CONFIG_KERNEL_DEBUG_INFO_BTF"
+check "config excludes sched-bpf" not_contains config/x86_64.config "CONFIG_PACKAGE_kmod-sched-bpf"
 check "config includes coreutils" contains config/x86_64.config "CONFIG_PACKAGE_coreutils=y"
 check "config coreutils section is one line" contains config/x86_64.config "### GNU Core Utilities ###"
-check "config BPF section is one line" contains config/x86_64.config "### BPF ###"
+check "config has no BPF section" not_contains config/x86_64.config "### BPF ###"
 check "build entry offers arch choice" contains .github/workflows/build.yml "qualcommax_ipq60xx_6m"
 check "build entry defaults to x86_64" contains .github/workflows/build.yml "default: x86_64"
-check "toolchain entry offers arch choice" contains .github/workflows/toolchain.yml "mediatek_filogic"
+check "debug uses zerowrt_cache image" contains .github/workflows/debug.yml "ghcr.io/minimaxflora/x86_64:latest"
 check "build workflow calls build.sh x86_64" contains .github/workflows/build-x86_64.yml "bash build.sh x86_64"
 check "mediatek workflow calls build.sh arch" contains .github/workflows/build-mediatek.yml "bash build.sh mediatek_filogic"
 build_dispatch_x86() {
@@ -239,7 +244,7 @@ build_dispatch_mediatek() {
     output="$(BUILD_DRY_RUN=1 bash build.sh mediatek_filogic)" || return 1
     grep -qx "CONFIG_FILE=config/mediatek_filogic.config" <<<"$output" &&
         grep -qx "TARGET_BIN_DIR=mediatek/filogic" <<<"$output" &&
-        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh mediatek_filogic toolchain)"
+        grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/mediatek_filogic:latest" <<<"$output"
 }
 check "build.sh dispatch mediatek env" build_dispatch_mediatek
 build_dispatch_qualcommax() {
@@ -249,10 +254,9 @@ build_dispatch_qualcommax() {
         grep -qx "TARGET_BIN_DIR=qualcommax/ipq60xx" <<<"$output" &&
         grep -qx "RELEASE_TAG=qualcommax_ipq60xx" <<<"$output" &&
         grep -qx "OTA_DEVICE=" <<<"$output" &&
-        grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/openwrt-base-cache-qualcommax_ipq60xx:latest" <<<"$output" &&
-        grep -qx "BUILD_MODE=toolchain" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx_6m toolchain)" &&
+        grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/qualcommax:latest" <<<"$output" &&
         grep -qx "CONFIG_FILE=config/qualcommax_ipq60xx.config" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)" &&
-        grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/openwrt-base-cache-qualcommax_ipq60xx:latest" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)"
+        grep -qx "CACHE_IMAGE=ghcr.io/minimaxflora/qualcommax:latest" <<<"$(BUILD_DRY_RUN=1 bash build.sh qualcommax_ipq60xx)"
 }
 check "build.sh dispatch qualcommax env" build_dispatch_qualcommax
 build_dispatch_invalid() {
@@ -278,12 +282,12 @@ mediatek_config_no_duplicates() {
 }
 check "mediatek config has no duplicate symbols" mediatek_config_no_duplicates
 check "mediatek config selects filogic device" contains config/mediatek_filogic.config "CONFIG_TARGET_mediatek_filogic_DEVICE_ruijie_rg-x60-new=y"
-check "mediatek config enables testing kernel" contains config/mediatek_filogic.config "CONFIG_TESTING_KERNEL=y"
+check "mediatek config has no testing kernel switch" not_contains config/mediatek_filogic.config "CONFIG_TESTING_KERNEL"
 check "mediatek config enables all kmods" contains config/mediatek_filogic.config "CONFIG_ALL_KMODS=y"
 check "mediatek config has no grub" not_contains config/mediatek_filogic.config "CONFIG_GRUB"
 check "mediatek config has no x86 partsize" not_contains config/mediatek_filogic.config "PARTSIZE"
 check "mediatek build is manual only" not_contains .github/workflows/build-mediatek.yml "push:"
-check "mediatek build uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
+check "mediatek build uses zerowrt_cache image" contains build.sh "ghcr.io/minimaxflora/mediatek_filogic:latest"
 check "mediatek build publishes its own tag" contains .github/workflows/build-mediatek.yml "tag_name: mediatek_filogic"
 check "mediatek build collects kmods with its target prefix" contains .github/workflows/build-mediatek.yml "kmod-collect.sh openwrt kmod-feed mediatek/filogic mediatek_filogic"
 check "mediatek build shares the kmod publish script" contains .github/workflows/build-mediatek.yml "kmod-publish.sh \"\$KMOD_TARGET\""
@@ -297,7 +301,7 @@ check "mediatek build signs kmod with secret" contains .github/workflows/build-m
 check "mediatek build dispatches sync to openwrt_core" contains .github/workflows/build-mediatek.yml "repository: MinimaxFlora/openwrt_core"
 check "mediatek build publishes OTA via shared script" contains .github/workflows/build-mediatek.yml "ota-publish.sh mediatek_filogic"
 check "x86 build publishes OTA via shared script" contains .github/workflows/build-x86_64.yml "ota-publish.sh x86_64"
-check "mediatek toolchain uses its own cache image" contains build.sh "openwrt-base-cache-mediatek_filogic"
+check "cache restore points at zerowrt_cache" contains scripts/cache-restore.sh "MinimaxFlora/zerowrt_cache"
 check "cleanup never prunes mediatek release" contains scripts/cleanup.sh '"mediatek_filogic"'
 
 # Qualcommax multi-device pipeline mirrors mediatek, kmod/OTA included.
@@ -317,21 +321,22 @@ check "qualcommax config selects re-ss-01" contains config/qualcommax_ipq60xx_6m
 check "qualcommax config selects nn6000 v1" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v1=y"
 check "qualcommax config selects nn6000 v2" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y"
 check "qualcommax config stackprotector regular" contains config/qualcommax_ipq60xx_6m.config "CONFIG_KERNEL_CC_STACKPROTECTOR_REGULAR=y"
-check "qualcommax config enables testing kernel" contains config/qualcommax_ipq60xx_6m.config "CONFIG_TESTING_KERNEL=y"
+check "qualcommax config has no testing kernel switch" not_contains config/qualcommax_ipq60xx_6m.config "CONFIG_TESTING_KERNEL"
+check "standard qualcommax config has no testing kernel switch" not_contains config/qualcommax_ipq60xx.config "CONFIG_TESTING_KERNEL"
 check "qualcommax config enables all kmods" contains config/qualcommax_ipq60xx_6m.config "CONFIG_ALL_KMODS=y"
 check "qualcommax config includes homeproxy" contains config/qualcommax_ipq60xx_6m.config "CONFIG_PACKAGE_luci-app-homeproxy=y"
 check "qualcommax config includes kmod-tun" contains config/qualcommax_ipq60xx_6m.config "CONFIG_PACKAGE_kmod-tun=y"
 check "qualcommax build is manual only" not_contains .github/workflows/build-qualcommax.yml "push:"
-check "qualcommax build uses its own cache image" contains build.sh "openwrt-base-cache-qualcommax_ipq60xx"
+check "qualcommax build uses zerowrt_cache image" contains build.sh "ghcr.io/minimaxflora/qualcommax:latest"
 check "qualcommax build appends to shared tag" contains .github/workflows/build-qualcommax.yml "release-publish.sh qualcommax_ipq60xx upload release-notes.md"
 check "qualcommax build collects kmods with its target prefix" contains .github/workflows/build-qualcommax.yml "kmod-collect.sh openwrt kmod-feed qualcommax/ipq60xx qualcommax_ipq60xx"
 check "qualcommax workflow never deletes the kmod release" not_contains .github/workflows/build-qualcommax.yml "gh release delete \"\$KMOD_TAG\""
 check "qualcommax build signs kmod with secret" contains .github/workflows/build-qualcommax.yml "secrets.APK_PRIVATE_KEY"
 check "qualcommax build dispatches sync to openwrt_core" contains .github/workflows/build-qualcommax.yml "repository: MinimaxFlora/openwrt_core"
 check "qualcommax build publishes OTA via shared script" contains .github/workflows/build-qualcommax.yml "ota-publish.sh \"\$ARCH\""
-check "qualcommax toolchain calls build.sh" contains .github/workflows/toolchain-qualcommax.yml "bash build.sh \${{ inputs.arch }} toolchain"
+check "qualcommax toolchain workflow is gone" test ! -e .github/workflows/toolchain-qualcommax.yml
 check "build entry offers standard qualcommax" contains .github/workflows/build.yml "arch: qualcommax_ipq60xx"
-check "toolchain entry offers standard qualcommax" contains .github/workflows/toolchain.yml "arch: qualcommax_ipq60xx"
+check "build has no toolchain mode" not_contains build.sh "cache-save.sh"
 check "standard qualcommax config stackprotector strong" contains config/qualcommax_ipq60xx.config "CONFIG_KERNEL_CC_STACKPROTECTOR_STRONG=y"
 check "standard qualcommax config no regular stackprotector" not_contains config/qualcommax_ipq60xx.config "STACKPROTECTOR_REGULAR"
 check "standard qualcommax config selects 8devices_mango-dvk" contains config/qualcommax_ipq60xx.config "CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_8devices_mango-dvk=y"
@@ -381,29 +386,29 @@ check "all shell scripts pass bash -n" scripts_syntax
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
-# A fake defconfig mirrors the real one deriving the kernel symbol.
+# A fake defconfig mirrors the real one: 7.4 is the default kernel.
 make_fake_source() {
     local dir="$1"
     mkdir -p "$dir"
-    printf 'defconfig:\n\t@if grep -qx "CONFIG_TESTING_KERNEL=y" .config; then echo "CONFIG_LINUX_7_4=y" >> .config; fi\n' >"$dir/Makefile"
+    printf 'defconfig:\n\t@echo "CONFIG_LINUX_7_4=y" >> .config\n' >"$dir/Makefile"
 }
 
 prepare_config_ok() {
     local src="$tmp_dir/src-ok"
     make_fake_source "$src"
     bash scripts/prepare-config.sh "$src" >/dev/null &&
-        grep -qx "CONFIG_TESTING_KERNEL=y" "$src/.config" &&
+        ! grep -q "CONFIG_TESTING_KERNEL" "$src/.config" &&
         grep -qx "CONFIG_ALL_KMODS=y" "$src/.config" &&
         grep -qx "CONFIG_ALL_NONSHARED=y" "$src/.config" &&
-        grep -qx "CONFIG_LINUX_7_4=y" "$src/.config" &&
-        grep -qx "CONFIG_BPF_TOOLCHAIN_HOST=y" "$src/.config"
+        grep -qx "CONFIG_LINUX_7_4=y" "$src/.config"
 }
 check "prepare-config applies the fixed config" prepare_config_ok
 
 prepare_missing_kernel_fails() {
     local src="$tmp_dir/src-nokernel"
     local bad_config="$tmp_dir/nokernel.config"
-    make_fake_source "$src"
+    mkdir -p "$src"
+    printf 'defconfig:\n\t@true\n' >"$src/Makefile"
     printf 'CONFIG_TARGET_x86_64=y
 ' >"$bad_config"
     ! CONFIG_FILE="$bad_config" bash scripts/prepare-config.sh "$src" >/dev/null 2>&1
@@ -455,10 +460,10 @@ check "organize-firmware fails without images" organize_missing_image_fails
 
 release_notes_fixture() {
     local out="$tmp_dir/notes.md"
-    SOURCE_REF=kernel-7.4 SOURCE_SHA=0123456789abcdef KERNEL_VERSION=7.4 \
+    SOURCE_REF=zerowrt-25.12 SOURCE_SHA=0123456789abcdef KERNEL_VERSION=7.4 \
         FIRMWARE_DATE=2026.12.22-1030 UPLOAD_DIR="$tmp_dir/upload" \
         bash scripts/release-notes.sh "$out" >/dev/null &&
-        grep -Fq "kernel-7.4" "$out" &&
+        grep -Fq "zerowrt-25.12" "$out" &&
         grep -Fq "0123456789abcdef" "$out" &&
         grep -Fq "7.4" "$out" &&
         grep -Fxq "# x86_64" "$out" &&
@@ -801,8 +806,7 @@ PYEOF
 check "ota-publish merges into the existing api branch" ota_publish_fixture
 
 check "build restores GHCR cache" contains build.sh "cache-restore.sh"
-check "toolchain saves GHCR cache" contains build.sh "cache-save.sh"
-check "toolchain rebuilds cache from scratch" not_contains .github/workflows/toolchain-x86_64.yml "cache-restore.sh"
+check "cache save script is gone" test ! -e scripts/cache-save.sh
 check "truncated cleanup never recurses into go-mod-cache" contains build.sh "find dl -maxdepth 1 -type f -size -1024c -delete"
 check "build keeps the go module cache" not_contains .github/workflows/build-x86_64.yml "rm -rf dl/go-mod-cache"
 check "build has no actions cache" not_contains .github/workflows/build-x86_64.yml "actions/cache"
@@ -813,9 +817,7 @@ check "debug clone-extra uses x86_64 target" contains .github/workflows/debug.ym
 check "debug restores mtimes before cache" line_before .github/workflows/debug.yml "restore-mtime.py openwrt" "cache-restore.sh"
 check "debug skips free-disk expansion" not_contains .github/workflows/debug.yml "Free disk space"
 check "debug skips docker data root move" not_contains .github/workflows/debug.yml "docker-setup.sh"
-check "toolchain has no actions cache" not_contains .github/workflows/toolchain-x86_64.yml "actions/cache"
 check "prepare config does not enable ccache" not_contains scripts/prepare-config.sh "CONFIG_CCACHE"
-check "cache save packs dl whole" not_contains scripts/cache-save.sh "--exclude=dl/go-mod-cache"
 check "build signs kmod with secret" contains .github/workflows/build-x86_64.yml "secrets.APK_PRIVATE_KEY"
 check "build leaves host CXX to packages" not_contains .github/workflows/build-x86_64.yml "export CXX="
 check "debug leaves host CXX to packages" not_contains .github/workflows/debug.yml "export CXX="

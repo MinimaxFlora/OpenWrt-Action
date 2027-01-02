@@ -2,21 +2,20 @@
 
 ## Trigger
 
-Builds are manual only and take no inputs. Run **Actions → Build
-toolchain x86_64** once first: it compiles tools and the toolchain
-and pushes them as zstd chunks in GHCR image layers
-(`ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest`, adapted from
-smallprogram/OpenWrtAction; GHCR has no 2 GB release-asset limit).
-Then run **Actions → Build OpenWrt x86_64**, which pulls and restores
-that cache instead of compiling the toolchain again, and fails fast
-with a clear message if the cache image is missing. Rerun the
-toolchain workflow only when the source toolchain, gcc version, or
-config changes. It never restores the old cache image: a manual run
-always recompiles tools and toolchain from scratch and republishes a
-fresh cache, so a stale or poisoned cache is replaced instead of
-carried forward. `dl/` timestamps are backdated so make does not
-rebuild over fresh tarballs. Pushing code never compiles firmware; it only
-runs QC.
+Builds are manual only. The tools/toolchain cache images are
+produced by the toolchain workflow in `MinimaxFlora/zerowrt_cache`
+(`ghcr.io/minimaxflora/x86_64:latest`,
+`ghcr.io/minimaxflora/mediatek_filogic:latest`,
+`ghcr.io/minimaxflora/qualcommax:latest` for both qualcommax
+variants; zstd chunks in GHCR image layers, adapted from
+smallprogram/OpenWrtAction) and must already exist before a
+firmware build. Run **Actions → Build OpenWrt**, pick the arch, and
+the build pulls and restores that cache instead of compiling the
+toolchain again, failing fast with a clear message if the cache
+image is missing. Rebuild the cache in zerowrt_cache only when the
+source toolchain, gcc version, or config changes. `dl/` timestamps
+are backdated so make does not rebuild over fresh tarballs. Pushing
+code never compiles firmware; it only runs QC.
 
 The same build also collects the target's `packages` directory
 (`bin/targets/x86/64/packages` or `bin/targets/mediatek/filogic/packages`)
@@ -59,8 +58,8 @@ log, BL2 copied) on `ubuntu-26.04` and publishes the fixed `uboot`
 release with shortened asset names. It does not need the toolchain
 cache.
 
-Every build clones the `kernel-7.4` branch of `zerowrt/zerowrt`
-with `--depth 1`, builds the 7.4 testing kernel with all kernel modules
+Every build clones the `zerowrt-25.12` branch of `zerowrt/zerowrt`
+blobless, builds its default 7.4 kernel with all kernel modules
 and non-shared packages (fixed in `config/x86_64.config`), and publishes
 the `x86_64` release, replacing the previous one.
 

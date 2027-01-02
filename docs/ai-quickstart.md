@@ -2,8 +2,8 @@
 
 > Goal: build `zerowrt/zerowrt` x86_64, mediatek/filogic
 > (Ruijie RG-X60 New), and qualcommax/ipq60xx (five 6 MiB-kernel devices in qualcommax_ipq60xx_6m, the other 19 ipq60xx devices in qualcommax_ipq60xx) firmware manually on GitHub Actions
-> (`ubuntu-26.04`) from the `kernel-7.4` branch with the 7.4 testing
-> kernel, and publish the `x86_64`, `mediatek_filogic`, and `qualcommax_ipq60xx` releases.
+> (`ubuntu-26.04`) from the `zerowrt-25.12` branch with its default
+> 7.4 kernel, and publish the `x86_64`, `mediatek_filogic`, and `qualcommax_ipq60xx` releases.
 > Pushing code must never compile firmware.
 >
 > Before changing workflows, caches, config, feeds, or release
@@ -13,13 +13,15 @@
 
 ## What this is
 
-A build pipeline only: twelve workflows, fourteen shell scripts in `scripts/`,
-three diffconfigs,
+A build pipeline only: eight workflows, sixteen shell scripts in `scripts/`,
+four diffconfigs,
 five READMEs, and these docs. There is no OpenWrt source in this repository;
 the build clones `https://github.com/zerowrt/zerowrt.git` at run time.
-The x86 target defaults to kernel 6.18 and offers 7.4 as
-`KERNEL_TESTING_PATCHVER`, so a 7.4 build requires
-`CONFIG_TESTING_KERNEL=y`.
+On the `zerowrt-25.12` branch kernel 7.4 is the default
+`KERNEL_PATCHVER` for x86, qualcommax, and mediatek; there is no
+testing-kernel switch, and `CONFIG_TESTING_KERNEL` must not be
+re-added (on the old `kernel-7.4` branch removing it dropped the
+build to 6.18).
 
 ## Build chain
 
@@ -41,14 +43,10 @@ entry into the shared OTA index. Details in
 | `.github/workflows/build.yml` | Manual entry with arch choice (x86_64 default / mediatek_filogic / qualcommax_ipq60xx_6m / qualcommax_ipq60xx). |
 | `.github/workflows/build-x86_64.yml` | Reusable x86_64 build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entries. |
 | `.github/workflows/build-mediatek.yml` | Reusable mediatek/filogic build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entry. |
-| `.github/workflows/toolchain-mediatek.yml` | Manual mediatek tools/toolchain prebuild into its own GHCR cache image. |
 | `.github/workflows/build-qualcommax.yml` | Reusable qualcommax/ipq60xx build; appends its kmod archive to the shared kmod-snapshot on a new vermagic and merges its OTA index entry. |
-| `.github/workflows/toolchain-qualcommax.yml` | Manual qualcommax tools/toolchain prebuild into its own GHCR cache image. |
 | `.github/workflows/qc.yml` | Lint and tests on push, pull request, and manual runs. |
 | `.github/workflows/cleanup.yml` | Manual retention cleanup; deletes for real unless `dry_run` is on. |
 | `.github/workflows/uboot.yml` | Manual all-model U-Boot (FIP + BL2) build from Yuzhii0718/bl-mt798x-dhcpd master, fixed `uboot` release. |
-| `.github/workflows/toolchain.yml` | Manual entry with arch choice for toolchain prebuilds. |
-| `.github/workflows/toolchain-x86_64.yml` | Reusable x86_64 tools/toolchain prebuild into the GHCR cache image. |
 | `.github/workflows/debug.yml` | Manual verbose single-package build for error diagnosis. |
 | `.github/workflows/pages.yml` | Deploy the `api` branch (OTA index) to GitHub Pages. |
 | `config/x86_64.config` | x86_64 diffconfig source. |
@@ -62,8 +60,7 @@ entry into the shared OTA index. Details in
 | `scripts/uboot-rename.sh` | Shorten upstream FIP/BL2 asset names for the `uboot` release. |
 | `scripts/clone-extra-packages.sh` | Clone Nikki, swap in sbwml nginx (uhttpd out of LuCI deps), uwsgi/rpcd timeouts, bash root shell. |
 | `scripts/restore-mtime.py` | Restore source mtimes to each file's last-commit time so stamp names survive the cache restore. |
-| `scripts/cache-save.sh` | Pack build_dir/staging_dir/dl as GHCR image layers. |
-| `scripts/cache-restore.sh` | Restore the GHCR cache so make skips the toolchain. |
+| `scripts/cache-restore.sh` | Restore the zerowrt_cache GHCR cache so make skips the toolchain. |
 | `scripts/docker-setup.sh` | Move docker data root onto the big volume. |
 | `scripts/kmod-collect.sh` | Collect kmod apk files under the kernel version folder; all targets share the `kmod-snapshot` tag. |
 | `scripts/kmod-published.sh` | Check whether a target's vermagic folder is already in openwrt_core. |
@@ -88,7 +85,7 @@ entry into the shared OTA index. Details in
 - Never use the upstream openwrt-build-setup action: it hardcodes noble
   (24.04) apt sources that break the `ubuntu-26.04` runner. Dependencies
   live in `scripts/install-dependencies.sh`.
-- The build entry takes one arch choice: fixed `kernel-7.4` source
+- The build entry takes one arch choice: fixed `zerowrt-25.12` source
   branch, fixed per-device release tag and name (`x86_64` /
   `mediatek_filogic`), previous release replaced each build. Kmod
   kmod release is the one shared accumulating `kmod-snapshot` for
@@ -101,8 +98,8 @@ entry into the shared OTA index. Details in
   All builds also merge into one OTA index without dropping the
   other targets' entries.
 - `config/x86_64.config` and `config/mediatek_filogic.config` are the
-  config sources, including `CONFIG_TESTING_KERNEL=y`,
-  `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`.
+  config sources, including `CONFIG_ALL_KMODS=y` and
+  `CONFIG_ALL_NONSHARED=y`.
 - Cleanup workflow inputs reach shell only through `env:`, never
   interpolated into `run:` scripts. Cleanup deletes for real by
   default and never prunes `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, or
@@ -117,8 +114,9 @@ entry into the shared OTA index. Details in
   never delete files recursively under `dl/` (truncated-tarball
   cleanup is top-level `-maxdepth 1` only), and never
   `rm -rf dl/go-mod-cache` as a routine workaround. `CONFIG_CCACHE`
-  stays off. `toolchain.yml` restores no cache: rerunning it
-  rebuilds and republishes the GHCR image from scratch.
+  stays off. Cache images come from `MinimaxFlora/zerowrt_cache`
+  (`ghcr.io/minimaxflora/{x86_64,mediatek_filogic,qualcommax}:latest`);
+  this repository has no toolchain workflow.
 - Comments are English only, one concise why-line. Preserve license headers.
 - All five READMEs change together, same section order, fully translated,
   one shared banner.

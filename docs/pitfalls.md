@@ -305,6 +305,34 @@ package list override positive selections and once produced firmware
 without PPPoE. Negative selections win; check them before blaming
 the package.
 
+### Source branch switch: zerowrt-25.12, no testing-kernel switch (2027-01-02)
+
+Builds now clone `zerowrt/zerowrt@zerowrt-25.12` (official v25.12.7
+base, five zerowrt feeds on their `zerowrt-25.12` branches) instead
+of the old `kernel-7.4` branch. On the new branch kernel 7.4 is the
+default `KERNEL_PATCHVER` for x86/qualcommax/mediatek and there is
+no `KERNEL_TESTING_PATCHVER`, so `CONFIG_TESTING_KERNEL` was removed
+from all four configs and must not be re-added: it is a dead switch
+there. On the old branch the opposite held (default 6.18, 7.4 only
+via the testing switch), so never copy config lines between the two
+branches without checking which default applies. Fixed vermagic is
+already in the new tree's `include/kernel-defaults.mk`, so
+`scripts/fix-vermagic.sh` and its call sites were deleted; do not
+re-add the patch step. The x86 config also dropped its BPF section
+(built-in BTF off): CO-RE users install the detached
+`zerowrt/vmlinux-btf` apk themselves, which matches because the
+fixed vermagic only changes with the kernel version. Toolchain
+caches now come from `MinimaxFlora/zerowrt_cache` (plain arch-name
+images `ghcr.io/minimaxflora/{x86_64,mediatek_filogic,qualcommax}`,
+both qualcommax variants sharing one); this repository's own
+toolchain workflows and `scripts/cache-save.sh` were deleted, and
+the old `openwrt-base-cache-*` images are no longer used. The four
+zerowrt_cache caches were built 2027-01-01 from this source line, so
+they hit the new source toolchain directly; after later large
+source changes some stamps may still miss and the affected arch
+cache should be rebuilt in zerowrt_cache. CI-unverified until a
+firmware build on the new source passes.
+
 ## Release and tag naming
 
 ### `~` is illegal in git tags and release asset names (verified, fixed)

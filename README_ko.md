@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  GitHub Actions에서 OpenWrt x86_64, Ruijie X60 New, qualcommax/ipq60xx 펌웨어(6 MiB 커널 파티션 장치 5대 또는 나머지 ipq60xx 장치 19대)를 수동으로 빌드합니다. 7.4 테스트 커널을 사용합니다.
+  GitHub Actions에서 OpenWrt x86_64, Ruijie X60 New, qualcommax/ipq60xx 펌웨어(6 MiB 커널 파티션 장치 5대 또는 나머지 ipq60xx 장치 19대)를 수동으로 빌드합니다. 기본 7.4 커널을 사용합니다.
 </p>
 
 <p align="center">
@@ -28,21 +28,21 @@
 ## 주요 특징
 
 - 수동 빌드 전용: 코드를 푸시해도 펌웨어는 컴파일되지 않으며, 자동으로 실행되는 것은 품질 검사 워크플로뿐입니다.
-- `ubuntu-26.04` 러너에서 `zerowrt/zerowrt`의 `kernel-7.4` 브랜치 x86_64, Ruijie X60 New(mediatek/filogic) 또는 qualcommax/ipq60xx 펌웨어를 7.4 테스트 커널로 빌드합니다. 워크플로를 시작할 때 아키텍처를 선택하며 qualcommax_ipq60xx_6m은 6 MiB 커널 파티션 장치 5대(JDCloud RE-CS-02/RE-CS-07/RE-SS-01, Link NN6000 v1/v2)를, qualcommax_ipq60xx는 나머지 ipq60xx 장치 19대를 한 번에 빌드합니다.
-- 설정 정보 출처는 장치별 diffconfig(`config/x86_64.config`, `config/mediatek_filogic.config`, `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config`)이며, `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`를 포함합니다.
-- 캐시는 GHCR의 미리 빌드된 툴체인 이미지 하나뿐입니다. `actions/cache`를 쓰지 않아 저장소 10 GB 캐시 한도에 걸리지 않습니다. 복원 전에 소스 mtime을 각 파일의 마지막 커밋 시간으로 되돌리므로 stamp 이름이 체크아웃 시간이 아닌 캐시와 일치하고, 소스 업데이트는 건드린 파일만 무효화합니다.
+- `ubuntu-26.04` 러너에서 `zerowrt/zerowrt`의 `zerowrt-25.12` 브랜치 x86_64, Ruijie X60 New(mediatek/filogic) 또는 qualcommax/ipq60xx 펌웨어를 그 기본 7.4 커널로 빌드합니다. 워크플로를 시작할 때 아키텍처를 선택하며 qualcommax_ipq60xx_6m은 6 MiB 커널 파티션 장치 5대(JDCloud RE-CS-02/RE-CS-07/RE-SS-01, Link NN6000 v1/v2)를, qualcommax_ipq60xx는 나머지 ipq60xx 장치 19대를 한 번에 빌드합니다.
+- 설정 정보 출처는 장치별 diffconfig(`config/x86_64.config`, `config/mediatek_filogic.config`, `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config`)이며, `CONFIG_ALL_KMODS=y`와 `CONFIG_ALL_NONSHARED=y`를 포함합니다.
+- 캐시는 GHCR의 미리 빌드된 툴체인 이미지 하나뿐이며, MinimaxFlora/zerowrt_cache가 만듭니다. `actions/cache`를 쓰지 않아 저장소 10 GB 캐시 한도에 걸리지 않습니다. 복원 전에 소스 mtime을 각 파일의 마지막 커밋 시간으로 되돌리므로 stamp 이름이 체크아웃 시간이 아닌 캐시와 일치하고, 소스 업데이트는 건드린 파일만 무효화합니다.
 - 모든 빌드는 장치의 고정 릴리스(`x86_64`, `mediatek_filogic` 또는 `qualcommax_ipq60xx`, 태그와 이름 동일)를 게시해 이전 릴리스를 교체하며, 기본 이름의 펌웨어 이미지, 매니페스트, 확장된 `.config`, 다운로드 후 바로 검증할 수 있는 `sha256sums`가 포함됩니다.
 - 별도의 정리 워크플로가 오래된 릴리스와 실행 기록을 삭제하며, `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`, `uboot`, 공유 `kmod-snapshot` 릴리스는 절대 삭제하지 않습니다.
 - 수동 U-Boot 워크플로가 [Yuzhii0718/bl-mt798x-dhcpd](https://github.com/Yuzhii0718/bl-mt798x-dhcpd)에서 모든 MT798x 모델용 FIP와 BL2 이미지를 빌드해 짧아진 자산 이름으로 고정된 `uboot` 릴리스에 게시합니다.
 
 ## 빌드 방법
 
-1. 먼저 Actions 탭에서 **Build toolchain**을 한 번 실행하고 같은 장치를 선택해 미리 빌드된 툴체인 캐시 이미지를 GHCR에 게시하세요. 툴체인, gcc, 설정이 바뀔 때만 다시 실행하면 됩니다. 펌웨어 빌드는 커널 vermagic가 바뀔 때마다 서명된 커널 모듈을 게시합니다. 두 장치 모두 target 접두사가 붙은 아카이브(`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`)를 공유되며 누적되는 하나의 `kmod-snapshot` 릴리스에 추가합니다(추가 또는 같은 이름 교체만 하며, 이전 커널 자산은 절대 삭제하지 않습니다). https://kmod.tatalvpai.vip/x86_64/와 https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/로 동기화되며, 자기 장치 항목을 공유 OTA 인덱스 https://api.tatalvpai.vip/openwrt-25.12.json에 병합합니다(다른 장치 항목은 지워지지 않습니다). **Debug package**는 단일 패키지를 상세 빌드해 정확한 오류를 보여줍니다.
+1. 먼저 해당 장치의 미리 빌드된 툴체인 캐시 이미지가 GHCR에 있는지 확인하세요(`ghcr.io/minimaxflora/x86_64`, `ghcr.io/minimaxflora/mediatek_filogic`, qualcommax 두 변형은 `ghcr.io/minimaxflora/qualcommax` 공유). 이미지는 [MinimaxFlora/zerowrt_cache](https://github.com/MinimaxFlora/zerowrt_cache)의 toolchain 워크플로가 만듭니다. 툴체인, gcc, 설정이 바뀔 때만 그쪽에서 다시 실행하면 됩니다. 펌웨어 빌드는 커널 vermagic가 바뀔 때마다 서명된 커널 모듈을 게시합니다. 두 장치 모두 target 접두사가 붙은 아카이브(`x86_64-7.4-<vermagic>-r1.tar.gz` / `mediatek_filogic-7.4-<vermagic>-r1.tar.gz` / `qualcommax_ipq60xx-7.4-<vermagic>-r1.tar.gz`)를 공유되며 누적되는 하나의 `kmod-snapshot` 릴리스에 추가합니다(추가 또는 같은 이름 교체만 하며, 이전 커널 자산은 절대 삭제하지 않습니다). https://kmod.tatalvpai.vip/x86_64/와 https://kmod.tatalvpai.vip/mediatek_filogic/ / https://kmod.tatalvpai.vip/qualcommax_ipq60xx/로 동기화되며, 자기 장치 항목을 공유 OTA 인덱스 https://api.tatalvpai.vip/openwrt-25.12.json에 병합합니다(다른 장치 항목은 지워지지 않습니다). **Debug package**는 단일 패키지를 상세 빌드해 정확한 오류를 보여줍니다.
 2. [Actions 탭](https://github.com/MinimaxFlora/OpenWrt-Action/actions/workflows/build.yml)을 열고 **Build OpenWrt**를 선택하고 `x86_64` 또는 `mediatek_filogic` 또는 `qualcommax_ipq60xx_6m` / `qualcommax_ipq60xx`를 고릅니다.
 3. **Run workflow**를 클릭합니다.
 4. 실행이 끝날 때까지 기다린 뒤 선택한 장치의 아티팩트나 릴리스 자산을 다운로드합니다. 소스 브랜치와 커널은 고정되어 있습니다.
 
-로컬 빌드: `bash build.sh x86_64` 또는 `bash build.sh mediatek_filogic`, or `bash build.sh qualcommax_ipq60xx_6m` / `bash build.sh qualcommax_ipq60xx` (두 번째 인자에 `toolchain`을 붙이면 툴체인 캐시 재구축, `BUILD_SKIP_CACHE=1`이면 GHCR 캐시 복원 건너뜀).
+로컬 빌드: `bash build.sh x86_64` 또는 `bash build.sh mediatek_filogic`, or `bash build.sh qualcommax_ipq60xx_6m` / `bash build.sh qualcommax_ipq60xx` (`BUILD_SKIP_CACHE=1`이면 GHCR 캐시 복원 건너뜀).
 
 쓰기 권한이 있는 유지 관리자만 빌드를 시작할 수 있습니다. 직접 빌드하려면 이 저장소를 포크하세요.
 
@@ -50,7 +50,7 @@
 
 펌웨어를 변경하려면 `config/x86_64.config`, `config/mediatek_filogic.config`, `config/qualcommax_ipq60xx_6m.config` 또는 `config/qualcommax_ipq60xx.config`를 편집하세요. 이는 diffconfig이며 `make defconfig`가 소스 기본값에 대해 확장하므로, 기본값과 다른 항목만 적습니다. 기본 설정은 x86_64 범용 대상, 간체 중국어가 포함된 LuCI, 944 MB 루트 파일 시스템 파티션을 선택합니다.
 
-고정 스위치 `CONFIG_TESTING_KERNEL=y`, `CONFIG_ALL_KMODS=y`, `CONFIG_ALL_NONSHARED=y`는 설정 파일 자체에 들어 있습니다. `scripts/prepare-config.sh`는 `defconfig` 후 `CONFIG_TARGET_x86_64=y`와 `CONFIG_LINUX_7_4=y`를 검증합니다. 자세한 내용은 [docs/config.md](docs/config.md)를 참고하세요.
+고정 스위치 `CONFIG_ALL_KMODS=y`와 `CONFIG_ALL_NONSHARED=y`는 설정 파일 자체에 들어 있습니다. `scripts/prepare-config.sh`는 `defconfig` 후 `CONFIG_TARGET_x86_64=y`와 `CONFIG_LINUX_7_4=y`를 검증합니다. 자세한 내용은 [docs/config.md](docs/config.md)를 참고하세요.
 
 ## 아티팩트와 릴리스
 
@@ -89,8 +89,8 @@ UEFI 부팅에는 `combined-efi` 이미지를, 레거시 BIOS 부팅에는 일�
 **코드를 푸시해도 펌웨어가 빌드되지 않는 이유는 무엇인가요?**
 전체 빌드에는 몇 시간이 걸리므로 컴파일은 의도적인 수동 작업으로 두었습니다. 푸시에서는 빠른 품질 검사만 실행됩니다.
 
-**7.4 대신 기본 6.18 커널을 빌드하려면 어떻게 하나요?**
-포크에서 `config/x86_64.config`의 `CONFIG_TESTING_KERNEL=y`를 삭제하세요. x86 대상의 기본 커널은 6.18이며 7.4는 테스트 커널입니다. 이 저장소는 항상 7.4를 빌드합니다.
+**7.4가 아닌 다른 커널을 빌드하려면 어떻게 하나요?**
+설정만으로는 안 됩니다. `zerowrt-25.12` 소스 브랜치에서는 7.4가 기본 커널이며 테스트 커널 스위치가 없습니다. 다른 커널을 쓰려면 포크에서 소스 브랜치와 대상 커널을 바꿔야 합니다. 이 저장소는 항상 7.4를 빌드합니다.
 
 **패키지는 어디에서 추가하나요?**
 이미지에 넣을 패키지는 `config/x86_64.config`에 `CONFIG_PACKAGE_<이름>=y`를 추가하세요. 모든 커널 모듈과 비공유 패키지는 이미 설치 가능한 패키지로 빌드됩니다.

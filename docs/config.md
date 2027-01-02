@@ -14,13 +14,12 @@ Section comments use the one-line `### Title ###` form.
 `scripts/prepare-config.sh` copies the diffconfig to `openwrt/.config`
 and runs `make defconfig`. Nothing is appended: `CONFIG_CCACHE`
 stays off (GHCR is the only cache, there is no ccache entry to
-restore), and `CONFIG_DEVEL=y` and `CONFIG_BPF_TOOLCHAIN_HOST=y` (host LLVM instead of
-compiling LLVM from source) live in the diffconfig itself, so nothing is
-appended twice.
+restore), so nothing is appended twice.
 The fixed switches live in the diffconfig itself:
-`CONFIG_TESTING_KERNEL=y` selects kernel 7.4 instead of the default 6.18,
 `CONFIG_ALL_KMODS=y` builds every kernel module as a package, and
-`CONFIG_ALL_NONSHARED=y` builds every non-shared package.
+`CONFIG_ALL_NONSHARED=y` builds every non-shared package. Kernel 7.4
+is the default on the `zerowrt-25.12` source branch; do not re-add
+`CONFIG_TESTING_KERNEL`, it is a dead switch there.
 
 ## Changing packages
 

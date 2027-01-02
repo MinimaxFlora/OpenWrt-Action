@@ -14,22 +14,17 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   `.github/workflows/build-qualcommax.yml`, and never trigger a build
   without the maintainer explicitly asking for one. Pushing code must
   not compile firmware; only the QC workflow runs on push.
-- Tools and toolchain are prebuilt by the manual `toolchain.yml`
-  entry workflow (arch choice, default x86_64) into the GHCR image
-  `ghcr.io/minimaxflora/openwrt-base-cache-x86_64:latest` (zstd chunks
-  as image layers, adapted from smallprogram/OpenWrtAction); `build.yml`
-  and `debug.yml` restore it and fail fast if it is missing. Rerun the
-  toolchain workflow when toolchain/gcc/config change. Mediatek and qualcommax mirror
-  this with the reusable `toolchain-mediatek.yml`/`build-mediatek.yml`
-  and `toolchain-qualcommax.yml`/`build-qualcommax.yml` workflows behind
-  the same arch-choice entry, and the
-  `openwrt-base-cache-mediatek_filogic` /
-  `openwrt-base-cache-qualcommax_ipq60xx` images; each cache must be
-  built before that target's first firmware build. The two qualcommax
-  variants (`qualcommax_ipq60xx_6m`, `qualcommax_ipq60xx`) share that
-  one cache image and one concurrency group: same subtarget and
-  toolchain, only the kernel config differs, so either variant's
-  toolchain run refreshes it for both.
+- Tools/toolchain caches are produced by the toolchain workflow in
+  `MinimaxFlora/zerowrt_cache`, not by this repository (its own
+  toolchain workflows were deleted). Images are the plain arch names
+  `ghcr.io/minimaxflora/x86_64:latest`,
+  `ghcr.io/minimaxflora/mediatek_filogic:latest`, and
+  `ghcr.io/minimaxflora/qualcommax:latest` (both qualcommax variants
+  share the last one: same subtarget and toolchain, only the kernel
+  config differs); `build.yml` and `debug.yml` restore them and fail
+  fast if missing. Each cache must already exist from zerowrt_cache
+  before that target's firmware build; rebuild it there when
+  toolchain/gcc/config changes.
 - All builds also publish signed kernel modules per exact kernel
   version (`7.4~<vermagic>-r1` folders) to the one shared fixed
   `kmod-snapshot` release. Asset names carry the target prefix
@@ -69,10 +64,9 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   small-file cleanup; never delete recursively under `dl/`
   (truncated-tarball cleanup is `-maxdepth 1` top-level only) and
   never `rm -rf dl/go-mod-cache` as a workaround. `CONFIG_CCACHE`
-  stays off. `toolchain.yml` restores no cache at all, so rerunning
-  it rebuilds the GHCR image from scratch. `build.sh` runs
+  stays off. `build.sh` runs
   `scripts/restore-mtime.py` after `clone-extra-packages.sh` and before
-  the cache restore in both modes: stamp names hash file mtimes, and
+  the cache restore: stamp names hash file mtimes, and
   fresh checkout times would rename them all and rebuild tools despite
   the restored cache (see `docs/pitfalls.md`); do not remove or reorder
   it. Clones stay blobless (`--filter=blob:none`, feeds unshallowed
@@ -95,21 +89,22 @@ recorded there; treat its hypothesis/unresolved entries as unproven.
   kmod prefix/feed, and OTA target identity, so publishing appends to the
   shared release (same-named assets clobbered, the other variant's
   assets and merged sha256sums entries kept) and the OTA merge keeps
-  both variants' disjoint device entries. Builds always clone the `kernel-7.4` branch
-  of zerowrt/zerowrt and always publish their fixed release (tag and
+  both variants' disjoint device entries. Builds always clone the `zerowrt-25.12`
+  branch of zerowrt/zerowrt (kernel 7.4 is its default; never re-add
+  `CONFIG_TESTING_KERNEL`) and always publish their fixed release (tag and
   name: `x86_64`, `mediatek_filogic`, `qualcommax_ipq60xx`),
   replacing the previous one.
   `config/x86_64.config`, `config/mediatek_filogic.config`, and
   `config/qualcommax_ipq60xx_6m.config`, `config/qualcommax_ipq60xx.config` are the
-  diffconfig sources, including `CONFIG_TESTING_KERNEL=y`,
-  `CONFIG_ALL_KMODS=y`, and `CONFIG_ALL_NONSHARED=y`. All targets
+  diffconfig sources, including `CONFIG_ALL_KMODS=y` and
+  `CONFIG_ALL_NONSHARED=y`. All targets
   publish the kmod feed and the OTA index (one shared accumulating
   `kmod-snapshot` release, one merged OTA index; see the kmod rule
   above), and the first-boot overlay presets the target-prefixed
   kmod feed URL (`x86/64` → `x86_64`, `mediatek/filogic` →
   `mediatek_filogic`, `qualcommax/ipq60xx` →
   `qualcommax_ipq60xx`) on all targets.
-- Reusable build/toolchain workflows run, in order,
+- Reusable build workflows run, in order,
   `MinimaxFlora/actions@free-disk` (before checkout: it mounts the merged
   volume on the workspace and clears `/opt`), checkout,
   `MinimaxFlora/actions@openwrt-build-setup` (ubuntu-26.04 dependencies),

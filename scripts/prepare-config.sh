@@ -27,7 +27,7 @@ if ! grep -qx "${target_symbol}=y" "$source_dir/.config"; then
 fi
 if ! grep -qx "CONFIG_LINUX_7_4=y" "$source_dir/.config"; then
     echo "error: CONFIG_LINUX_7_4=y missing after defconfig" >&2
-    grep -E "^#? ?CONFIG_(LINUX|TESTING_KERNEL)" "$source_dir/.config" >&2 || true
+    grep -E "^#? ?CONFIG_LINUX" "$source_dir/.config" >&2 || true
     exit 1
 fi
 
